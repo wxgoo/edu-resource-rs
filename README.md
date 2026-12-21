@@ -20,6 +20,33 @@
 
 > 使用 Windows 发布包时无需安装 Rust：解压后双击 `start.bat` 即可一键启动。脚本会在 `data/session.key` 自动生成并复用 `SESSION_KEY`，媒体目录默认为包内 `media`，电子阅览室根目录默认为包内 `elib`（均可用同名环境变量覆盖）。首次使用仍需先执行 `.\seed_admin.exe admin "强密码"` 创建管理员。
 
+### 部署方式
+
+**Windows 服务（无控制台窗口，适合常驻）**
+
+以管理员身份打开 PowerShell，进入发布包目录：
+
+```powershell
+.\seed_admin.exe admin "强密码"   # 仅首次
+.\install-service.ps1
+```
+
+服务名 `EduResourceRs`，开机自动启动。安装脚本会生成并保存 `SESSION_KEY`，把数据库、媒体、电子阅览室、上传、证书、静态页面路径全部写成绝对路径写入服务环境，因此不依赖当前登录用户，也不会出现 cmd 窗口。卸载执行 `.\uninstall-service.ps1`。访问地址仍为 `https://localhost:3100`。
+
+**NAS / Docker**
+
+```bash
+cp .env.example .env
+# 编辑 .env：SESSION_KEY 用 openssl rand -hex 64 生成；TLS_HOST 设为 NAS 的 IP 或域名
+docker compose up -d --build
+```
+
+持久化目录：`data`（数据库与证书）、`media`、`elib`、`uploads`。如需 ARM 架构（多数 NAS）：
+
+```bash
+docker buildx build --platform linux/amd64,linux/arm64 -t edu-resource-rs:latest --push .
+```
+
 ### 1. 安装 Rust（如未安装）
 
 ```bash

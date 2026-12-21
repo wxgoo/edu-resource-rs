@@ -17,6 +17,11 @@ for src, name in (
     (ROOT / "static/index.html", "static/index.html"),
     (ROOT / "start.ps1", "start.ps1"),
     (ROOT / "start.bat", "start.bat"),
+    (ROOT / "install-service.ps1", "install-service.ps1"),
+    (ROOT / "uninstall-service.ps1", "uninstall-service.ps1"),
+    (ROOT / "Dockerfile", "Dockerfile"),
+    (ROOT / "docker-compose.yml", "docker-compose.yml"),
+    (ROOT / ".env.example", ".env.example"),
     (ROOT / "使用说明.txt", "使用说明.txt"),
 ):
     shutil.copy2(src, DIST / name)
@@ -41,6 +46,11 @@ for required in (
     "edu-resource-rs-win-x64/elib/templates/main.html",
     "edu-resource-rs-win-x64/start.ps1",
     "edu-resource-rs-win-x64/start.bat",
+    "edu-resource-rs-win-x64/install-service.ps1",
+    "edu-resource-rs-win-x64/uninstall-service.ps1",
+    "edu-resource-rs-win-x64/Dockerfile",
+    "edu-resource-rs-win-x64/docker-compose.yml",
+    "edu-resource-rs-win-x64/.env.example",
     "edu-resource-rs-win-x64/使用说明.txt",
 ):
     assert required in names, required

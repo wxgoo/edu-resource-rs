@@ -1,0 +1,16 @@
+target/
+dist/
+data/
+uploads/
+media/
+elib/
+.git/
+.gitignore
+*.db
+*.db-wal
+*.db-shm
+*.pem
+*.key
+.env
+.env.*
+!/.env.example

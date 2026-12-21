@@ -113,10 +113,18 @@ pub async fn serve(
     app: axum::Router,
     addr: SocketAddr,
     config: &TlsConfig,
+    shutdown: impl std::future::Future<Output = ()> + Send + 'static,
 ) -> anyhow::Result<()> {
     let (tls, _self_signed) = config.load_or_create().await?;
+    let handle = axum_server::Handle::new();
+    let shutdown_handle = handle.clone();
+    tokio::spawn(async move {
+        shutdown.await;
+        shutdown_handle.shutdown();
+    });
     info!("服务已启动: https://{}", addr);
     axum_server::bind_rustls(addr, tls)
+        .handle(handle)
         .serve(app.into_make_service())
         .await?;
     Ok(())

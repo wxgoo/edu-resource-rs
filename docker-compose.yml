@@ -1,0 +1,24 @@
+services:
+  edu-resource-rs:
+    build: .
+    image: edu-resource-rs:latest
+    container_name: edu-resource-rs
+    restart: unless-stopped
+    ports:
+      - "3100:3100"
+    environment:
+      SESSION_KEY: ${SESSION_KEY:?请先在项目根目录 .env 中设置 SESSION_KEY（128 个 hex 字符）}
+      PORT: 3100
+      DATABASE_URL: /app/data/edu.db
+      MEDIA_DIR: /app/media
+      ELIB_ROOT: /app/elib
+      STATIC_DIR: /app/static
+      UPLOAD_DIR: /app/uploads
+      TLS_DIR: /app/data/tls
+      TLS_HOST: ${TLS_HOST:-localhost}
+      RUST_LOG: ${RUST_LOG:-edu_resource_rs=info}
+    volumes:
+      - ./data:/app/data
+      - ./media:/app/media
+      - ./elib:/app/elib
+      - ./uploads:/app/uploads

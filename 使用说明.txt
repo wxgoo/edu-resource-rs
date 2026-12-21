@@ -20,6 +20,24 @@ elib/download/tools/  9 种阅读器安装包
 
 本包不包含原 ASP/JSP 程序、原安装包文件、测试数据、MDF 迁移数据或 ClamAV 安装文件。
 电子阅览室已完全并入主程序，不再需要单独运行 elib-rs.exe，也不再有 8080 端口。
+附带 Dockerfile、docker-compose.yml 与 .env.example，可直接用于 NAS 容器部署。
+
+常驻部署（无控制台窗口）
+--------------------------
+Windows 服务：以管理员身份打开 PowerShell，进入本目录，先执行
+  .\seed_admin.exe admin "你的强密码"
+再执行
+  .\install-service.ps1
+服务名 EduResourceRs，开机自启，不再出现 cmd 窗口。脚本会把 SESSION_KEY 与
+数据库/媒体/电子阅览室/上传/证书/静态页面路径写成绝对路径写入服务环境。
+卸载执行 .\uninstall-service.ps1。
+
+NAS / Docker：把 Dockerfile、docker-compose.yml、.env.example 及 src/、static/、
+migrations/、Cargo.toml、Cargo.lock 放到同一目录，复制 .env.example 为 .env 并
+填入 SESSION_KEY（openssl rand -hex 64）和 TLS_HOST（NAS 地址），然后执行
+  docker compose up -d --build
+数据卷为 data（数据库与证书）、media、elib、uploads。ARM  NAS 可用 buildx：
+  docker buildx build --platform linux/amd64,linux/arm64 -t edu-resource-rs:latest --push .
 
 二、首次运行（PowerShell）
 --------------------------

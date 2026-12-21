@@ -17,6 +17,7 @@
 # Local secrets and TLS material
 .env
 .env.*
+!.env.example
 *.pem
 *.key
 *.db
