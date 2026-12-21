@@ -1,4 +1,4 @@
-# 教学资源库 Rust 版一键启动脚本
+﻿# 教学资源库 Rust 版一键启动脚本
 # 双击 start.bat 或在本目录执行: powershell -ExecutionPolicy Bypass -File .\start.ps1
 
 $ErrorActionPreference = 'Stop'
