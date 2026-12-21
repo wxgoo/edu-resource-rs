@@ -56,6 +56,7 @@ async fn main() -> anyhow::Result<()> {
         std::env::var("ELIB_ROOT").unwrap_or_else(|_| "elib".to_string()),
     ));
     info!("电子阅览室根目录: {:?}", elib_root);
+    elib::ensure_shelf_dirs(&pool, &elib_root).await;
 
     let state = Arc::new(AppState {
         pool,

@@ -4,6 +4,18 @@
 $ErrorActionPreference = 'Stop'
 Set-Location -Path $PSScriptRoot
 
+# 若存在新版本程序，先替换旧 exe（需先停止正在运行的服务）。
+$exe = Join-Path $PSScriptRoot 'edu-resource-rs.exe'
+$newExe = Join-Path $PSScriptRoot 'edu-resource-rs.exe.new'
+if (Test-Path $newExe) {
+    try {
+        Move-Item -Force -Path $newExe -Destination $exe
+        Write-Host '已更新主程序' -ForegroundColor Green
+    } catch {
+        Write-Host "主程序更新失败，请先停止正在运行的服务：$($_.Exception.Message)" -ForegroundColor Yellow
+    }
+}
+
 $port = if ($env:PORT) { $env:PORT } else { '3100' }
 $env:PORT = $port
 

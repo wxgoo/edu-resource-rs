@@ -18,7 +18,7 @@ use axum::{
     routing::get,
     Form, Router,
 };
-use sqlx::FromRow;
+use sqlx::{FromRow, Pool, Sqlite};
 use tera::{Context, Tera};
 use tower_http::services::ServeDir;
 
@@ -32,6 +32,52 @@ const BOOK_FROM: &str = "FROM resources r LEFT JOIN resource_book_meta m ON m.re
 const SHELVES: &str = "SELECT ci.id, ci.name FROM code_items ci \
                        JOIN code_categories cc ON cc.id = ci.category_id \
                        WHERE cc.code = 'shelf' ORDER BY ci.sort_order, ci.id";
+
+/// 把代码表中的名称收敛为安全目录名，避免路径穿越或非法字符。
+fn safe_dir_name(name: &str) -> String {
+    let cleaned: String = name
+        .chars()
+        .map(|c| match c {
+            '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|' => '_',
+            _ => c,
+        })
+        .collect();
+    let cleaned = cleaned.trim().to_string();
+    if cleaned.is_empty() || cleaned == "." || cleaned == ".." {
+        "_".to_string()
+    } else {
+        cleaned
+    }
+}
+
+/// 启动时按书架分类自动创建 elibrary 子目录。
+pub async fn ensure_shelf_dirs(pool: &Pool<Sqlite>, elib_root: &Path) {
+    let root = elib_root.join("elibrary");
+    if let Err(e) = std::fs::create_dir_all(&root) {
+        tracing::warn!("创建电子阅览室根目录失败 {:?}: {}", root, e);
+        return;
+    }
+    let names: Vec<(String,)> = match sqlx::query_as::<_, (String,)>(
+        "SELECT ci.name FROM code_items ci \
+         JOIN code_categories cc ON cc.id = ci.category_id \
+         WHERE cc.code = 'shelf' ORDER BY ci.sort_order, ci.id",
+    )
+    .fetch_all(pool)
+    .await
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::warn!("读取书架分类失败: {}", e);
+            return;
+        }
+    };
+    for (name,) in names {
+        let dir = root.join(safe_dir_name(&name));
+        if let Err(e) = std::fs::create_dir_all(&dir) {
+            tracing::warn!("创建书架目录失败 {:?}: {}", dir, e);
+        }
+    }
+}
 
 /// 公告 ptime 由 created_at 换算为 UTC 秒，保持老界面字段形状。
 const PLACARD_SELECT: &str = "SELECT id, title, content, \
@@ -347,7 +393,13 @@ async fn get_list(
         .unwrap_or_default()
         .into_iter()
         .map(|(n,)| {
-            let exists = state.elib_root.join("elibrary").join(&n).is_dir();
+            let dir = state.elib_root.join("elibrary").join(safe_dir_name(&n));
+            if !dir.is_dir() {
+                if let Err(e) = std::fs::create_dir_all(&dir) {
+                    tracing::warn!("创建书架目录失败 {:?}: {}", dir, e);
+                }
+            }
+            let exists = dir.is_dir();
             (n, if exists { "dir" } else { "missing" }.to_string())
         })
         .collect()
