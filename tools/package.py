@@ -13,6 +13,7 @@ for sub in ("elib/elibrary", "elib/images", "elib/css", "elib/download/tools",
 
 for src, name in (
     (ROOT / "target/release/edu-resource-rs.exe", "edu-resource-rs.exe"),
+    (ROOT / "target/release/edu-launcher.exe", "edu-launcher.exe"),
     (ROOT / "target/release/seed_admin.exe", "seed_admin.exe"),
     (ROOT / "static/index.html", "static/index.html"),
     (ROOT / "start.ps1", "start.ps1"),
@@ -41,6 +42,7 @@ with zipfile.ZipFile(out) as z:
 for required in (
     "edu-resource-rs-win-x64/migrations/003_drop_elib_compat.sql",
     "edu-resource-rs-win-x64/edu-resource-rs.exe",
+    "edu-resource-rs-win-x64/edu-launcher.exe",
     "edu-resource-rs-win-x64/seed_admin.exe",
     "edu-resource-rs-win-x64/static/index.html",
     "edu-resource-rs-win-x64/elib/templates/main.html",

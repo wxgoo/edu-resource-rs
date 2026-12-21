@@ -520,6 +520,7 @@ dependencies = [
  "tracing-subscriber",
  "uuid",
  "windows-service",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]

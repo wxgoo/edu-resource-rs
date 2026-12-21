@@ -3,6 +3,9 @@
 
 一、包内内容
 ------------
+edu-launcher.exe      ★ 图形启动管理器（推荐入口，双击即用，无 cmd 黑框）
+                      可输入/自动读取端口、会话密钥、媒体目录、电子阅览室目录；
+                      一键完成：启动服务、安装/卸载 Windows 服务、创建管理员、打开网页
 edu-resource-rs.exe   唯一主程序（内置 HTTPS）
                       已包含：统一前端、电子阅览室老界面 /elib、API、OPDS、WebDAV
 seed_admin.exe        初始管理员创建工具
@@ -24,6 +27,14 @@ elib/download/tools/  9 种阅读器安装包
 
 常驻部署（无控制台窗口）
 --------------------------
+★ 最简单：双击 edu-launcher.exe 打开图形窗口，所有操作点按钮即可，全程无 cmd 黑框：
+  - 首次进入会自动生成会话密钥并填入各目录，按需修改后点“保存配置”；
+  - 在窗口下方填用户名/密码，点“创建管理员”；
+  - 点“启动服务”即可后台运行（无窗口）；或点“安装为服务”设为开机自启；
+  - “卸载服务”“打开网页”同样是按钮操作。
+  安装/卸载服务需在窗口图标上右键“以管理员身份运行”本程序。
+
+命令行方式（等价于图形窗口的按钮，保留给脚本/自动化）：
 Windows 服务：以管理员身份打开 PowerShell，进入本目录，先执行
   .\seed_admin.exe admin "你的强密码"
 再执行
@@ -31,6 +42,9 @@ Windows 服务：以管理员身份打开 PowerShell，进入本目录，先执�
 服务名 EduResourceRs，开机自启，不再出现 cmd 窗口。脚本会把 SESSION_KEY 与
 数据库/媒体/电子阅览室/上传/证书/静态页面路径写成绝对路径写入服务环境。
 卸载执行 .\uninstall-service.ps1。
+
+图形启动器把上述脚本的能力全部内置，start.bat / start.ps1 / install-service.ps1 /
+uninstall-service.ps1 仅作为兼容保留，新部署无需使用。
 
 NAS / Docker：把 Dockerfile、docker-compose.yml、.env.example 及 src/、static/、
 migrations/、Cargo.toml、Cargo.lock 放到同一目录，复制 .env.example 为 .env 并
@@ -43,7 +57,11 @@ migrations/、Cargo.toml、Cargo.lock 放到同一目录，复制 .env.example �
 --------------------------
 1. 解压整个 ZIP，进入 edu-resource-rs-win-x64 目录。
 
-   一键启动（推荐）：双击 start.bat，或在 PowerShell 执行 .\start.ps1。
+   ★ 推荐：双击 edu-launcher.exe。窗口会自动读取/生成会话密钥并填入默认目录，
+   按需修改后点“保存配置”，再填好用户名/密码点“创建管理员”，最后点“启动服务”。
+   全程无命令行、无 cmd 黑框；配置保存在 data\launcher.json，下次自动读取。
+
+   命令行等价方式：双击 start.bat，或在 PowerShell 执行 .\start.ps1。
    脚本会自动在 data\session.key 生成并保存 SESSION_KEY，后续复用，无需手动设置；
    媒体目录和电子阅览室根目录默认指向包内 media 与 elib，可用 MEDIA_DIR / ELIB_ROOT 覆盖。
    首次使用仍需先按下面步骤 3 创建管理员。
