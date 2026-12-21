@@ -18,6 +18,8 @@
 
 ## 快速开始
 
+> 使用 Windows 发布包时无需安装 Rust：解压后双击 `start.bat` 即可一键启动。脚本会在 `data/session.key` 自动生成并复用 `SESSION_KEY`，媒体目录默认为包内 `media`，电子阅览室根目录默认为包内 `elib`（均可用同名环境变量覆盖）。首次使用仍需先执行 `.\seed_admin.exe admin "强密码"` 创建管理员。
+
 ### 1. 安装 Rust（如未安装）
 
 ```bash

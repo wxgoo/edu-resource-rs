@@ -1,0 +1,174 @@
+教学资源库与管理系统 Rust 版 · Windows x64 发布包
+================================================
+
+一、包内内容
+------------
+edu-resource-rs.exe   唯一主程序（内置 HTTPS）
+                      已包含：统一前端、电子阅览室老界面 /elib、API、OPDS、WebDAV
+seed_admin.exe        初始管理员创建工具
+migrations/           数据库初始化脚本（001 建表 / 002 扩展 / 003 移除兼容视图）
+static/               统一前端页面
+data/                 运行时自动创建 SQLite 数据库
+data/tls/             首次 HTTPS 启动后保存自签名证书和私钥
+uploads/              运行时保存上传文件（与 Web 目录隔离）
+media/                默认只读媒体目录，可通过 MEDIA_DIR 指向现有书籍/音频目录
+elib/                 电子阅览室资源根目录（可通过 ELIB_ROOT 改指向）
+elib/elibrary/        物理书文件（通常把 MEDIA_DIR 指向这里）
+elib/images/          老界面图片
+elib/css/             老界面样式
+elib/download/tools/  9 种阅读器安装包
+
+本包不包含原 ASP/JSP 程序、原安装包文件、测试数据、MDF 迁移数据或 ClamAV 安装文件。
+电子阅览室已完全并入主程序，不再需要单独运行 elib-rs.exe，也不再有 8080 端口。
+
+二、首次运行（PowerShell）
+--------------------------
+1. 解压整个 ZIP，进入 edu-resource-rs-win-x64 目录。
+
+   一键启动（推荐）：双击 start.bat，或在 PowerShell 执行 .\start.ps1。
+   脚本会自动在 data\session.key 生成并保存 SESSION_KEY，后续复用，无需手动设置；
+   媒体目录和电子阅览室根目录默认指向包内 media 与 elib，可用 MEDIA_DIR / ELIB_ROOT 覆盖。
+   首次使用仍需先按下面步骤 3 创建管理员。
+
+2. 设置会话密钥（手动方式；使用一键脚本可跳过）：
+
+   $bytes = New-Object byte[] 64
+   [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+   $env:SESSION_KEY = [System.BitConverter]::ToString($bytes).Replace("-","").ToLower()
+
+3. 创建管理员（将密码替换为你自己的强密码）：
+
+   .\seed_admin.exe admin "YourStrongPassword"
+
+4. 启动服务：
+
+   $env:PORT = 3100
+   $env:MEDIA_DIR = "D:\媒体库"     # 或指向 elib\elibrary
+   $env:ELIB_ROOT = "D:\elib"       # 老界面资源根，不设置则默认包内 elib 目录
+   .\edu-resource-rs.exe
+
+5. 浏览器访问（注意是 HTTPS，不是 HTTP）：
+
+   https://localhost:3100            统一前端（登录、资源、上传、媒体浏览器）
+   https://localhost:3100/elib       电子阅览室老界面（书架、检索、公告、管理）
+
+   一次登录即可访问全部页面，使用同一套 edu_session 签名 Cookie。
+
+三、HTTPS 说明（默认已启用）
+---------------------------
+1. 默认只提供 HTTPS，不再同时提供明文 HTTP。
+2. 首次启动自动生成 data/tls/cert.pem 和 data/tls/key.pem，重启复用，有效期 10 年。
+3. 自签名证书没有被浏览器和系统默认信任，首次访问会提示“证书不受信任”。本地测试可临时继续；建议将 cert.pem 导入本机“受信任的根证书颁发机构”。
+4. OPDS/WebDAV 客户端也必须信任该证书，否则会拒绝连接。
+5. 私钥相当于服务密码，请勿外泄、上传到网盘或提交到代码仓库；data/tls 不要打包分享。
+6. 通过 localhost、127.0.0.1、::1 访问时证书默认匹配。若通过局域网 IP 或主机名访问，请在首次生成证书前设置：
+
+   $env:TLS_HOST = "192.168.1.8"
+
+   已经生成过证书时，请设置新的目录重新生成，例如：
+
+   $env:TLS_DIR = "D:\media-library-tls"
+
+7. 正式部署请使用受信任的 CA 证书（PEM 格式，证书链可包含中间证书）：
+
+   $env:HTTPS_ENABLED = "true"
+   $env:TLS_CERT = "D:\certs\lib.example.com-fullchain.pem"
+   $env:TLS_KEY = "D:\certs\lib.example.com-key.pem"
+   $env:PUBLIC_BASE_URL = "https://lib.example.com"
+   .\edu-resource-rs.exe
+
+8. 只有在隔离测试环境且明确需要明文 HTTP 时才关闭 HTTPS：
+
+   $env:HTTPS_ENABLED = "false"
+
+   关闭后访问 http://localhost:3100，OPDS/WebDAV 地址也相应使用 http://。
+
+四、媒体目录搜索
+----------------
+登录后，在“媒体浏览器”中输入关键词并点击“搜索目录”，或按回车。
+搜索范围为当前目录及所有子目录，不区分英文大小写；结果会显示相对路径，可直接打开或下载。
+默认最多返回 200 条（接口上限 500 条），最多扫描 20000 个目录；结果过多时请缩小目录范围。
+电子阅览室老界面的“图书检索”走另一套 SQL，直接查 resources 与图书元数据表。
+
+五、OPDS 阅读器
+---------------
+目录地址：https://服务器地址:3100/opds
+用户名/密码：系统账号（例如第 3 步创建的 admin 账号）
+
+支持目录浏览、电子书/音视频获取、全目录关键词搜索：
+https://服务器地址:3100/opds/search?q=课文
+
+本机自签名证书测试地址：https://localhost:3100/opds
+反向代理部署时设置对外地址前缀：
+   $env:PUBLIC_BASE_URL = "https://lib.example.com"
+
+六、WebDAV 挂载（只读）
+-----------------------
+挂载地址：https://服务器地址:3100/webdav/
+用户名/密码：系统账号
+
+支持列目录、属性查询、文件下载、HEAD 和 Range。
+PUT、DELETE、MKCOL、MOVE、COPY 等写入操作一律返回 405。
+Depth: infinity 被拒绝，请使用 Depth: 0 或 1；大目录请逐层浏览。
+
+七、可选环境变量
+----------------
+PORT             服务端口，默认 3100
+DATABASE_URL     SQLite 数据库路径，默认 data/edu.db
+UPLOAD_DIR       上传目录，默认 uploads
+UPLOAD_MAX_BYTES 单文件上限（字节），默认 20971520（20 MiB）
+MEDIA_DIR        媒体浏览器、OPDS、WebDAV 共用的只读根目录，默认 media
+ELIB_ROOT        电子阅览室资源根目录，默认 elib
+TEMPLATE_RELOAD_SECS 老界面模板热重载检查间隔（秒），默认 30
+PUBLIC_BASE_URL  对外访问地址前缀，反向代理部署时建议设置
+SESSION_KEY      64 字节 hex 密钥（128 个十六进制字符）
+HTTPS_ENABLED    默认 true；设为 false 才恢复明文 HTTP
+TLS_DIR          自签名证书目录，默认 data/tls
+TLS_CERT         正式证书 PEM 路径，默认 data/tls/cert.pem
+TLS_KEY          正式私钥 PEM 路径，默认 data/tls/key.pem
+TLS_HOST         自签名证书附加主机名或 IP，默认 localhost
+
+八、当前已实现功能
+------------------
+用户登录、登出、修改密码
+用户组与权限码鉴权
+资源列表、搜索、分页
+资源创建、编辑、软删除、下载计数
+安全文件上传（扩展名/MIME/文件头校验、UUID 重命名、隔离存储）
+受控文件下载（强制附件下载、防路径穿越）
+只读媒体浏览器（目录浏览、递归搜索、PDF 打开、音频/视频播放、电子书下载、Range 流式传输）
+OPDS 1.2（目录 feed、搜索、文件获取、Basic 认证）
+WebDAV 只读（OPTIONS、PROPFIND、GET/HEAD、Range）
+内置 HTTPS（默认启用、自签名证书持久化、正式 PEM 证书加载）
+用户列表与创建、代码表查询、健康检查接口
+电子阅览室老界面（书架浏览、图书检索、详情、公告、用户/公告管理、阅读器下载）
+
+九、注意事项
+------------
+1. 首次启动会自动创建 data/edu.db 并执行 001+002+003 迁移，无需安装数据库。
+2. 请勿把 uploads 目录配成 Web 静态目录。
+3. 启用 HTTPS 后，所有网页、OPDS、WebDAV 地址都必须使用 https://。
+4. 当前版本是核心功能版；题库考试、统计分析、资源审核流程尚未实现。
+5. 本包未配置 ClamAV；如未设置 CLAMAV_HOST，上传使用基础安全检查。
+6. 媒体支持 PDF、EPUB/MOBI/AZW3、MP3/WAV/OGG/M4A/FLAC/AAC、MP4/WEBM/OGV/MOV/MKV/AVI、JPG/JPEG/PNG/GIF/WEBP、TXT/MD，以及 elib 全部 24 种老格式（含 HTML/HTM，只下载、不预览）。HTML/HTM 强制以 octet-stream 附件下载，并带 nosniff 与 CSP sandbox 头，不会在网站内执行脚本。
+7. 所有媒体接口与 /elib 静态目录均需认证；危险扩展名、路径穿越和符号链接越界会被拒绝。
+8. 若 ELIB_ROOT 指向包外目录，请确保其下存在 elibrary/、images/、css/、download/tools/、templates/ 五个子目录。
+9. 老界面模板在 elib/templates 目录，运行时加载；改 HTML 后最多 30 秒自动生效（TEMPLATE_RELOAD_SECS 可调整），不需重编译或重启。目录缺失时自动用程序内嵌模板。
+10. 单进程部署建议用 Windows 服务或容器守护，配合 /api/health 健康检查自动重启，避免进程故障同时影响两个界面。
+
+十、电子阅览室与图书登记
+------------------------
+电子阅览室老界面已编译进主程序，无需第二个进程；resources 表是唯一真实数据源，
+账号统一到 users（Argon2），公告写入 placards，书架写入 code_items('shelf')。
+migrations/003_drop_elib_compat.sql 会随服务启动自动执行，移除早期集成用的兼容视图与触发器。
+
+登记物理书使用独立的离线工具 elib-scan.exe（不在本包内，源码位于
+C:\Users\dayinji\Documents\Trae-CN\temp_20261126_01\elib-scan，可用 cargo build --release 构建）：
+
+   .\elib-scan.exe "D:\老书库" "C:\path\to\edu.db" --elib-root "C:\elib\elibrary" --copy --schema edu
+
+--schema edu 直接写 resources / resource_book_meta / code_items，重复扫描自动跳过；
+不加 --schema edu 则保持原来的独立 elib.db 行为（与本系统无关）。
+
+公告发布后可通过 GET /api/placards 查询；书架通过 GET /api/codes/shelf 查询；
+阅读次数直接回写 resources.download_count。

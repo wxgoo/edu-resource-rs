@@ -15,6 +15,9 @@ for src, name in (
     (ROOT / "target/release/edu-resource-rs.exe", "edu-resource-rs.exe"),
     (ROOT / "target/release/seed_admin.exe", "seed_admin.exe"),
     (ROOT / "static/index.html", "static/index.html"),
+    (ROOT / "start.ps1", "start.ps1"),
+    (ROOT / "start.bat", "start.bat"),
+    (ROOT / "使用说明.txt", "使用说明.txt"),
 ):
     shutil.copy2(src, DIST / name)
 for f in (ROOT / "migrations").glob("*.sql"):
@@ -36,6 +39,8 @@ for required in (
     "edu-resource-rs-win-x64/seed_admin.exe",
     "edu-resource-rs-win-x64/static/index.html",
     "edu-resource-rs-win-x64/elib/templates/main.html",
+    "edu-resource-rs-win-x64/start.ps1",
+    "edu-resource-rs-win-x64/start.bat",
     "edu-resource-rs-win-x64/使用说明.txt",
 ):
     assert required in names, required
