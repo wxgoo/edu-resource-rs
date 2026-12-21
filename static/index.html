@@ -263,6 +263,21 @@ function esc(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, c =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
+
+// 已有 edu_session 时直接进入主界面，避免从电子阅览室跳回时重复登录。
+async function bootstrap() {
+  try {
+    await api('/auth/me');
+    document.getElementById('loginCard').classList.add('hidden');
+    document.getElementById('mainCard').classList.remove('hidden');
+    loadMedia('');
+    loadResources();
+  } catch (_) {
+    document.getElementById('loginCard').classList.remove('hidden');
+    document.getElementById('mainCard').classList.add('hidden');
+  }
+}
+bootstrap();
 </script>
 </body>
 </html>
