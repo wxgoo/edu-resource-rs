@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>登录 - elib-rs 电子阅览室</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: "Microsoft YaHei", sans-serif; background: linear-gradient(135deg,#1e3c72,#2a5298); height: 100vh; display: flex; align-items: center; justify-content: center; }
+  .box { background: #fff; padding: 40px; border-radius: 12px; box-shadow: 0 10px 40px rgba(0,0,0,.3); width: 340px; }
+  h1 { text-align: center; margin-bottom: 8px; color: #1e3c72; font-size: 22px; }
+  .sub { text-align: center; color: #888; font-size: 13px; margin-bottom: 28px; }
+  label { display: block; font-size: 13px; color: #555; margin-bottom: 6px; }
+  input[type=text], input[type=password] { width: 100%; padding: 10px 12px; border: 1px solid #ddd; border-radius: 6px; font-size: 14px; margin-bottom: 16px; }
+  button { width: 100%; padding: 11px; background: #1e3c72; color: #fff; border: none; border-radius: 6px; font-size: 15px; cursor: pointer; }
+  button:hover { background: #2a5298; }
+  .err { background: #ffebee; color: #c62828; padding: 8px 12px; border-radius: 4px; font-size: 13px; margin-bottom: 12px; }
+  .tip { margin-top: 16px; font-size: 12px; color: #999; text-align: center; }
+</style>
+</head>
+<body>
+<div class="box">
+  <h1>📚 电子阅览室</h1>
+  <div class="sub">elib-rs · 原版克隆 + 现代化</div>
+  {% if error %}<div class="err">{{ error }}</div>{% endif %}
+  <form method="post" action="/elib/login">
+    <label>用户名</label>
+    <input type="text" name="username" required autofocus>
+    <label>密码</label>
+    <input type="password" name="passwd" required>
+    <button type="submit">登 录</button>
+  </form>
+  <div class="tip">默认账号 admin / admin · 首次启动自动创建</div>
+</div>
+</body>
+</html>

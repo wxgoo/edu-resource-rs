@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><title>搜索结果</title>
+<style>body{font-family:"Microsoft YaHei",sans-serif;margin:0;background:#f5f6fa}.top{background:#1e3c72;color:#fff;padding:14px 24px;display:flex;justify-content:space-between;align-items:center}.top a{color:#fff;margin-left:14px;text-decoration:none}.wrap{max-width:900px;margin:24px auto}.stats{margin-bottom:16px;color:#666;font-size:13px}.book-list{background:#fff;border-radius:10px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.06)}.book-item{display:flex;justify-content:space-between;padding:14px 18px;border-bottom:1px solid #f0f0f0;align-items:center}.book-item:last-child{border-bottom:none}.book-item .info{flex:1}.book-item .name{font-weight:600;color:#1e3c72;font-size:15px;margin-bottom:4px}.book-item .meta{font-size:12px;color:#888}.book-item .actions a{margin-left:10px;padding:5px 12px;border-radius:4px;text-decoration:none;font-size:12px}.btn-read{background:#1e3c72;color:#fff}.btn-more{background:#f0f4ff;color:#1e3c72}.pager{margin-top:18px;text-align:center}.pager a,.pager span{margin:0 4px;padding:6px 12px;border-radius:4px;text-decoration:none;font-size:13px}.pager a{background:#f0f4ff;color:#1e3c72}.pager .current{background:#1e3c72;color:#fff}</style></head><body>
+<div class="top"><h1>🔍 搜索结果</h1><div><a href="/elib/read/search">重新搜索</a><a href="/elib/read/list">返回书架</a></div></div>
+<div class="wrap">
+<div class="stats">共找到 <b>{{ total }}</b> 本图书 · 第 {{ page }} / {{ total_pages }} 页</div>
+{% if rows %}
+<div class="book-list">
+{% for row in rows %}
+  <div class="book-item">
+    <div class="info">
+      <div class="name">{{ row.1 }}</div>
+      <div class="meta">{{ row.2 | default(value="未知作者") }} · {{ row.3 | default(value="") }}{% if row.4 %} · <span style="background:#f0f4ff;color:#1e3c72;padding:1px 6px;border-radius:3px">{{ row.4 }}</span>{% endif %}</div>
+    </div>
+    <div class="actions">
+      <a class="btn-read" href="/elib/read/read?code={{ row.0 }}">📖 阅览</a>
+      <a class="btn-more" href="/elib/read/more?code={{ row.0 }}">详情</a>
+    </div>
+  </div>
+{% endfor %}
+</div>
+{% else %}
+<p style="color:#888;padding:40px;background:#fff;border-radius:10px;text-align:center">没有找到匹配的图书</p>
+{% endif %}
+{% if total_pages > 1 %}
+<div class="pager">
+  {% for p in range(end=total_pages+1) %}
+    {% if p == page %}<span class="current">{{ p }}</span>{% else %}
+    <a href="/elib/read/search?name={{ name_q | urlencode }}&author={{ author_q | urlencode }}&publisher={{ publisher_q | urlencode }}&page={{ p }}">{{ p }}</a>
+    {% endif %}
+  {% endfor %}
+</div>
+{% endif %}
+</div></body></html>

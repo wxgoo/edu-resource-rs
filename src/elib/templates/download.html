@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><title>阅读器下载 - {{ title }}</title>
+<style>body{font-family:"Microsoft YaHei",sans-serif;margin:0;background:#f5f6fa}.top{background:#1e3c72;color:#fff;padding:14px 24px;display:flex;justify-content:space-between;align-items:center}.top a{color:#fff;margin-left:14px;text-decoration:none}.wrap{max-width:600px;margin:60px auto;background:#fff;padding:40px;border-radius:14px;box-shadow:0 2px 12px rgba(0,0,0,.06);text-align:center}.icon{font-size:60px;margin-bottom:16px}.wrap h2{color:#1e3c72;margin-bottom:8px}.wrap p{color:#666;margin-bottom:24px}.btn-dl{display:inline-block;padding:12px 32px;background:#1e3c72;color:#fff;text-decoration:none;border-radius:6px;font-size:15px}.btn-dl:hover{background:#2a5298}.back{margin-top:20px}.back a{color:#888;text-decoration:none;font-size:13px}</style></head><body>
+<div class="top"><h1>📥 阅读器下载</h1><div><a href="/elib/main">返回首页</a></div></div>
+<div class="wrap">
+<div class="icon">📦</div>
+<h2>{{ title }}</h2>
+<p>{{ desc }}</p>
+{% if dl %}
+<a class="btn-dl" href="{{ dl }}">⬇️ 立即下载</a>
+{% else %}
+<p style="color:#aaa">未找到此阅读器</p>
+{% endif %}
+<div class="back"><a href="/elib/read/list">← 返回书架</a></div>
+</div></body></html>

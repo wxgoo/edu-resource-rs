@@ -1,0 +1,174 @@
+{
+  "source_mdf": "cscedc_Data.MDF",
+  "mdf_size": 2883584,
+  "warning": "启发式恢复，仅供人工核对；已过滤脚本扩展名与路径穿越。",
+  "resource_count": 1687,
+  "extension_distribution": {
+    "jpg": 696,
+    "htm": 819,
+    "avi": 25,
+    "swf": 8,
+    "mp3": 5,
+    "rm": 59,
+    "bmp": 49,
+    "gif": 21,
+    "mpg": 5
+  },
+  "top_titles": [
+    [
+      "听力训练",
+      178
+    ],
+    [
+      "听说训练",
+      64
+    ]
+  ],
+  "import_result": {
+    "imported": 1687,
+    "skipped": 0,
+    "dry_run": false
+  },
+  "sample_records": [
+    {
+      "name": "gczt00288.jpg",
+      "sn": "MDF-261BD721E6",
+      "res_type": "图片",
+      "file_path": "cscallres/Xkjx/gao/C/picture/gczt00288.jpg",
+      "ext": "jpg"
+    },
+    {
+      "name": "gczt00289.jpg",
+      "sn": "MDF-8FE8ED1870",
+      "res_type": "图片",
+      "file_path": "cscallres/Xkjx/gao/C/picture/gczt00289.jpg",
+      "ext": "jpg"
+    },
+    {
+      "name": "gczt00290.jpg",
+      "sn": "MDF-C77C309656",
+      "res_type": "图片",
+      "file_path": "cscallres/Xkjx/gao/C/picture/gczt00290.jpg",
+      "ext": "jpg"
+    },
+    {
+      "name": "gczt00291.jpg",
+      "sn": "MDF-7CED9B1452",
+      "res_type": "图片",
+      "file_path": "cscallres/Xkjx/gao/C/picture/gczt00291.jpg",
+      "ext": "jpg"
+    },
+    {
+      "name": "gczt00292.jpg",
+      "sn": "MDF-4A15419AA2",
+      "res_type": "图片",
+      "file_path": "cscallres/Xkjx/gao/C/picture/gczt00292.jpg",
+      "ext": "jpg"
+    },
+    {
+      "name": "gczt00293.jpg",
+      "sn": "MDF-428E6A806E",
+      "res_type": "图片",
+      "file_path": "cscallres/Xkjx/gao/C/picture/gczt00293.jpg",
+      "ext": "jpg"
+    },
+    {
+      "name": "gczt00294.jpg",
+      "sn": "MDF-364B85E82E",
+      "res_type": "图片",
+      "file_path": "cscallres/Xkjx/gao/C/picture/gczt00294.jpg",
+      "ext": "jpg"
+    },
+    {
+      "name": "gczt00295.jpg",
+      "sn": "MDF-57F1D04DFE",
+      "res_type": "图片",
+      "file_path": "cscallres/Xkjx/gao/C/picture/gczt00295.jpg",
+      "ext": "jpg"
+    },
+    {
+      "name": "gczt00296.jpg",
+      "sn": "MDF-7B0B789BCE",
+      "res_type": "图片",
+      "file_path": "cscallres/Xkjx/gao/C/picture/gczt00296.jpg",
+      "ext": "jpg"
+    },
+    {
+      "name": "gczt00297.jpg",
+      "sn": "MDF-65367462A2",
+      "res_type": "图片",
+      "file_path": "cscallres/Xkjx/gao/C/picture/gczt00297.jpg",
+      "ext": "jpg"
+    },
+    {
+      "name": "gczt00298.jpg",
+      "sn": "MDF-7D7B18322A",
+      "res_type": "图片",
+      "file_path": "cscallres/Xkjx/gao/C/picture/gczt00298.jpg",
+      "ext": "jpg"
+    },
+    {
+      "name": "gczt00299.jpg",
+      "sn": "MDF-BB976480FD",
+      "res_type": "图片",
+      "file_path": "cscallres/Xkjx/gao/C/picture/gczt00299.jpg",
+      "ext": "jpg"
+    },
+    {
+      "name": "ca000v188.htm",
+      "sn": "MDF-1233E626AC",
+      "res_type": "网页",
+      "file_path": "cscallres/Xkjx/chu/a/kejian/ca000v188.htm",
+      "ext": "htm"
+    },
+    {
+      "name": "ca000v189.htm",
+      "sn": "MDF-9BBFEBD009",
+      "res_type": "网页",
+      "file_path": "cscallres/Xkjx/chu/a/kejian/ca000v189.htm",
+      "ext": "htm"
+    },
+    {
+      "name": "ca000v190.htm",
+      "sn": "MDF-2BCAD38176",
+      "res_type": "网页",
+      "file_path": "cscallres/Xkjx/chu/a/kejian/ca000v190.htm",
+      "ext": "htm"
+    },
+    {
+      "name": "ca000v192.htm",
+      "sn": "MDF-A504BE9C95",
+      "res_type": "网页",
+      "file_path": "cscallres/Xkjx/chu/a/kejian/ca000v192.htm",
+      "ext": "htm"
+    },
+    {
+      "name": "ca000v218.htm",
+      "sn": "MDF-753DD5E35D",
+      "res_type": "网页",
+      "file_path": "cscallres/Xkjx/chu/a/kejian/ca000v218.htm",
+      "ext": "htm"
+    },
+    {
+      "name": "ca000v227.htm",
+      "sn": "MDF-4FBAD1788A",
+      "res_type": "网页",
+      "file_path": "cscallres/Xkjx/chu/a/kejian/ca000v227.htm",
+      "ext": "htm"
+    },
+    {
+      "name": "ga000v091.htm",
+      "sn": "MDF-1EA9CFD86F",
+      "res_type": "网页",
+      "file_path": "cscallres/Xkjx/gao/a/kejian/ga000v091.htm",
+      "ext": "htm"
+    },
+    {
+      "name": "ga000v140.htm",
+      "sn": "MDF-E4FF75795D",
+      "res_type": "网页",
+      "file_path": "cscallres/Xkjx/gao/a/kejian/ga000v140.htm",
+      "ext": "htm"
+    }
+  ]
+}

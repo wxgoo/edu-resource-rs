@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>教学资源库与管理系统</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, "Microsoft YaHei", sans-serif; margin: 0; background: #f5f6f8; color: #222; }
+  header { background: #1f4e79; color: #fff; padding: 16px 24px; }
+  header h1 { margin: 0; font-size: 20px; }
+  .container { max-width: 1100px; margin: 24px auto; padding: 0 16px; }
+  .card { background: #fff; border-radius: 8px; padding: 20px; box-shadow: 0 1px 4px rgba(0,0,0,.08); margin-bottom: 16px; }
+  input, button, select { font-size: 14px; padding: 8px 10px; border: 1px solid #ccc; border-radius: 4px; }
+  button { background: #1f4e79; color: #fff; border: none; cursor: pointer; }
+  button:hover { background: #163b5c; }
+  button.secondary { background: #eef2f6; color: #1f4e79; border: 1px solid #ccd6e0; }
+  button:disabled { background: #999; cursor: not-allowed; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 10px; border-bottom: 1px solid #eee; font-size: 14px; vertical-align: middle; }
+  th { background: #f0f3f6; }
+  .hidden { display: none; }
+  .msg { margin-top: 10px; font-size: 14px; color: #c00; min-height: 18px; }
+  .ok { color: #080; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+  .row input[type=text] { flex: 1; min-width: 140px; }
+  .hint { font-size: 12px; color: #888; margin-top: 6px; }
+  a.dl { color: #1f4e79; text-decoration: none; cursor: pointer; }
+  a.dl:hover { text-decoration: underline; }
+  .breadcrumb { color: #555; font-size: 13px; margin: 8px 0 14px; word-break: break-all; }
+  .type { display: inline-block; padding: 2px 7px; border-radius: 10px; background: #eef3f8; color: #1f4e79; font-size: 12px; }
+  .actions { display: flex; gap: 10px; flex-wrap: wrap; }
+</style>
+</head>
+<body>
+<header><h1>教学资源库与管理系统 · Rust 版</h1></header>
+<div class="container">
+  <div id="loginCard" class="card">
+    <h2>登录</h2>
+    <div class="row">
+      <input id="username" type="text" placeholder="用户名" value="admin">
+      <input id="password" type="password" placeholder="密码">
+      <button onclick="doLogin()">登录</button>
+    </div>
+    <div id="loginMsg" class="msg"></div>
+  </div>
+
+  <div id="mainCard" class="hidden">
+    <div class="card">
+      <h2>媒体浏览器 <button style="float:right" onclick="doLogout()">退出</button></h2>
+      <div class="hint" style="margin-bottom:12px">
+        只读浏览服务端 MEDIA_DIR 目录。支持 PDF、EPUB/MOBI/AZW3、MP3/WAV/OGG/M4A/FLAC/AAC、MP4/WEBM/OGV/MOV/MKV/AVI、常见图片和文本。
+        EPUB 等电子书与部分浏览器不支持的音视频格式以下载方式打开。
+      </div>
+      <div class="row">
+        <button class="secondary" onclick="loadMedia('')">媒体根目录</button>
+        <button class="secondary" id="mediaUpBtn" onclick="mediaUp()" disabled>上一级</button>
+        <button class="secondary" onclick="mediaSearchActive ? searchMedia() : loadMedia(mediaPath)">刷新</button>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <input id="mediaSearch" type="text" placeholder="搜索当前目录及所有子目录的文件名"
+               onkeydown="if(event.key==='Enter'){event.preventDefault();searchMedia();}">
+        <button onclick="searchMedia()">搜索目录</button>
+        <button class="secondary" onclick="document.getElementById('mediaSearch').value='';loadMedia(mediaPath)">清除</button>
+      </div>
+      <div id="mediaBreadcrumb" class="breadcrumb">/</div>
+      <table>
+        <thead><tr><th>名称</th><th>类型</th><th>大小</th><th>操作</th></tr></thead>
+        <tbody id="mediaBody"></tbody>
+      </table>
+      <div id="mediaMsg" class="msg"></div>
+    </div>
+
+    <div class="card">
+      <h2>上传资源</h2>
+      <form id="uploadForm" onsubmit="return doUpload(event)">
+        <div class="row"><input id="fileInput" name="file" type="file" required></div>
+        <div class="row">
+          <input id="fName" name="name" type="text" placeholder="资源名称（留空用文件名）">
+          <input id="fSn" name="sn" type="text" placeholder="编号（留空自动生成）">
+        </div>
+        <div class="row">
+          <input id="fType" name="res_type" type="text" placeholder="类型（课件/视频/…）">
+          <input id="fSubject" name="subject" type="text" placeholder="学科">
+          <input id="fGrade" name="grade" type="text" placeholder="年级">
+        </div>
+        <button id="uploadBtn" type="submit">上传</button>
+        <div class="hint">上传白名单：jpg/png/gif/bmp/webp、pdf/doc/docx/xls/xlsx/ppt/pptx/txt/md/csv、zip/rar/7z、mp3/mp4。</div>
+        <div id="uploadMsg" class="msg"></div>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2>资源列表</h2>
+      <div class="row" style="margin-bottom:12px">
+        <input id="search" type="text" placeholder="搜索资源名称/关键词">
+        <button onclick="loadResources()">搜索</button>
+      </div>
+      <table>
+        <thead><tr><th>编号</th><th>名称</th><th>类型</th><th>学科</th><th>年级</th><th>大小</th><th>下载数</th><th>操作</th></tr></thead>
+        <tbody id="resBody"></tbody>
+      </table>
+      <div id="mainMsg" class="msg"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const api = async (path, opts = {}) => {
+  const r = await fetch('/api' + path, { credentials: 'same-origin', ...opts });
+  const j = await r.json();
+  if (!r.ok || !j.ok) throw new Error(j.error || ('HTTP ' + r.status));
+  return j.data;
+};
+
+let mediaPath = '';
+let mediaParent = null;
+let mediaSearchActive = false;
+
+async function doLogin() {
+  try {
+    await api('/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: document.getElementById('username').value,
+                             password: document.getElementById('password').value })
+    });
+    document.getElementById('loginMsg').textContent = '';
+    document.getElementById('loginCard').classList.add('hidden');
+    document.getElementById('mainCard').classList.remove('hidden');
+    loadMedia('');
+    loadResources();
+  } catch (e) {
+    document.getElementById('loginMsg').textContent = e.message;
+  }
+}
+
+async function doLogout() {
+  await api('/auth/logout', { method: 'POST' });
+  location.reload();
+}
+
+function fmtSize(n) {
+  if (n == null) return '—';
+  if (n < 1024) return n + ' B';
+  if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KB';
+  if (n < 1024 * 1024 * 1024) return (n / 1024 / 1024).toFixed(1) + ' MB';
+  return (n / 1024 / 1024 / 1024).toFixed(2) + ' GB';
+}
+
+function mediaUrl(path, download = false) {
+  return '/api/media/file?path=' + encodeURIComponent(path) + (download ? '&download=true' : '');
+}
+
+const typeNames = { dir: '文件夹', pdf: 'PDF', ebook: '电子书', audio: '音频', video: '视频', image: '图片', text: '文本', other: '文件' };
+
+async function loadMedia(path = '') {
+  mediaPath = path || '';
+  mediaSearchActive = false;
+  document.getElementById('mediaSearch').value = '';
+  const msg = document.getElementById('mediaMsg');
+  const body = document.getElementById('mediaBody');
+  msg.textContent = '';
+  msg.className = 'msg';
+  body.innerHTML = '<tr><td colspan="4">加载中…</td></tr>';
+  try {
+    const data = await api('/media?path=' + encodeURIComponent(mediaPath));
+    mediaParent = data.parent_path;
+    document.getElementById('mediaUpBtn').disabled = data.parent_path === null;
+    document.getElementById('mediaBreadcrumb').textContent = '/ ' + (data.current_path || '');
+    renderMediaEntries(data.entries, '当前目录没有可浏览的媒体文件');
+  } catch (e) {
+    body.innerHTML = '';
+    msg.textContent = '媒体目录加载失败：' + e.message;
+  }
+}
+
+async function searchMedia() {
+  const q = document.getElementById('mediaSearch').value.trim();
+  if (!q) { loadMedia(mediaPath); return; }
+  mediaSearchActive = true;
+  const body = document.getElementById('mediaBody');
+  body.innerHTML = '<tr><td colspan="4">搜索中…</td></tr>';
+  document.getElementById('mediaMsg').textContent = '';
+  try {
+    const data = await api('/media/search?path=' + encodeURIComponent(mediaPath) + '&q=' + encodeURIComponent(q));
+    mediaParent = data.current_path ? data.current_path.split('/').slice(0, -1).join('/') : null;
+    document.getElementById('mediaUpBtn').disabled = data.current_path === '';
+    document.getElementById('mediaBreadcrumb').textContent = '/ ' + data.current_path + ' · 搜索“' + q + '”';
+    renderMediaEntries(data.entries, '没有找到匹配的文件或目录');
+    if (data.truncated) document.getElementById('mediaMsg').textContent = '结果较多，已达到搜索上限；请缩小目录范围或使用更具体的关键词。';
+  } catch (e) {
+    body.innerHTML = '';
+    document.getElementById('mediaMsg').textContent = '搜索失败：' + e.message;
+  }
+}
+
+function renderMediaEntries(entries, emptyText) {
+  document.getElementById('mediaBody').innerHTML = entries.map(item => {
+    const type = item.media_type || item.kind;
+    const actions = item.kind === 'dir'
+      ? `<a class="dl" data-path="${esc(item.path)}" onclick="openMediaEntry(this)">打开</a>`
+      : `<a class="dl" href="${esc(mediaUrl(item.path))}" target="_blank" rel="noopener">打开</a>
+         <a class="dl" href="${esc(mediaUrl(item.path, true))}">下载</a>`;
+    const displayPath = item.path.includes('/') ? `<div class="hint">${esc(item.path)}</div>` : '';
+    return `<tr><td>${item.kind === 'dir' ? '[目录]' : '[文件]'} ${esc(item.name)}${displayPath}</td><td><span class="type">${esc(typeNames[type] || type)}</span></td><td>${fmtSize(item.size)}</td><td><div class="actions">${actions}</div></td></tr>`;
+  }).join('') || `<tr><td colspan="4">${esc(emptyText)}</td></tr>`;
+}
+
+function openMediaEntry(el) {
+  loadMedia(el.getAttribute('data-path'));
+}
+
+function mediaUp() {
+  if (mediaParent !== null) loadMedia(mediaParent);
+}
+
+async function doUpload(event) {
+  event.preventDefault();
+  const msg = document.getElementById('uploadMsg');
+  const btn = document.getElementById('uploadBtn');
+  msg.textContent = '';
+  msg.className = 'msg';
+  btn.disabled = true;
+  btn.textContent = '上传中…';
+  try {
+    const form = new FormData(document.getElementById('uploadForm'));
+    const data = await api('/upload', { method: 'POST', body: form });
+    msg.className = 'msg ok';
+    msg.textContent = '上传成功：' + data.original_name + '（' + fmtSize(data.size) + '，扫描器 ' + data.scanner + '）';
+    document.getElementById('uploadForm').reset();
+    loadResources();
+  } catch (e) {
+    msg.textContent = '上传失败：' + e.message;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '上传';
+  }
+  return false;
+}
+
+async function loadResources() {
+  try {
+    const q = encodeURIComponent(document.getElementById('search').value);
+    const list = await api('/resources?q=' + q);
+    document.getElementById('resBody').innerHTML = list.map(r => `
+      <tr>
+        <td>${esc(r.sn)}</td><td>${esc(r.name)}</td><td>${esc(r.res_type)}</td>
+        <td>${esc(r.subject)}</td><td>${esc(r.grade)}</td><td>${fmtSize(r.file_size)}</td>
+        <td>${r.download_count}</td>
+        <td>${r.file_path ? `<a class="dl" href="/api/resources/${r.id}/download">下载</a>` : '—'}</td>
+      </tr>`).join('') || '<tr><td colspan="8">暂无数据</td></tr>';
+    document.getElementById('mainMsg').textContent = '';
+  } catch (e) {
+    document.getElementById('mainMsg').textContent = e.message;
+  }
+}
+
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, c =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+</script>
+</body>
+</html>

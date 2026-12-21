@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><title>公告通知</title>
+<style>body{font-family:"Microsoft YaHei",sans-serif;margin:0;background:#f5f6fa}.top{background:#1e3c72;color:#fff;padding:14px 24px;display:flex;justify-content:space-between;align-items:center}.top a{color:#fff;margin-left:14px;text-decoration:none}.wrap{max-width:800px;margin:24px auto}.item{background:#fff;padding:18px 22px;border-radius:10px;margin-bottom:14px;box-shadow:0 2px 8px rgba(0,0,0,.06)}.item h3{color:#1e3c72;margin-bottom:8px}.item .time{font-size:12px;color:#aaa;margin-bottom:10px}.item .content{line-height:1.8;color:#444;font-size:14px;white-space:pre-wrap}</style></head><body>
+<div class="top"><h1>📢 公告通知</h1><div><a href="/elib/main">返回首页</a></div></div>
+<div class="wrap">
+{% if items %}
+{% for item in items %}
+<div class="item"><h3>{{ item.1 }}</h3><div class="time">📅 {{ item.3 }}</div><div class="content">{{ item.2 }}</div></div>
+{% endfor %}
+{% else %}
+<p style="text-align:center;color:#888;padding:40px;background:#fff;border-radius:10px">暂无公告</p>
+{% endif %}
+</div></body></html>

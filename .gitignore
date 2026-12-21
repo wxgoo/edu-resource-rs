@@ -1,0 +1,29 @@
+# Rust build artifacts
+/target/
+
+# Runtime state, databases and uploaded files
+/data/
+/uploads/
+
+# Release bundles are produced by tools/package.py, not source-controlled
+/dist/
+
+# Legacy backups (old versions are intentionally not published)
+/tools/backup/
+
+# Generated migration data
+/tools/mdf_recovered.json
+
+# Local secrets and TLS material
+.env
+.env.*
+*.pem
+*.key
+*.db
+*.db-wal
+*.db-shm
+
+# OS / editor noise
+Thumbs.db
+.DS_Store
+*.swp

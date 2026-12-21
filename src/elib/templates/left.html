@@ -1,0 +1,15 @@
+<h2>📚 书架分类</h2>
+{% for cat in cats %}
+<a href="/elib/read/list?elib={{ cat.1 }}" title="进入 {{ cat.1 }}">{{ cat.1 }}</a>
+{% endfor %}
+<div class="sec" style="margin-top:16px;">
+  <h2>🛠️ 快捷</h2>
+  <a href="/elib/read/search">🔍 搜索图书</a>
+  <a href="/elib/placard">📢 公告通知</a>
+  {% if admin %}
+  <a href="/elib/manage/users">👥 用户管理</a>
+  <a href="/elib/manage/plas">📝 公告管理</a>
+  {% endif %}
+  <a href="/elib/help">❓ 帮助</a>
+  <a href="/elib/about">ℹ️ 关于</a>
+</div>

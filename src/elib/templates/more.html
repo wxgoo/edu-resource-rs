@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><title>图书详情</title>
+<style>body{font-family:"Microsoft YaHei",sans-serif;margin:0;background:#f5f6fa}.top{background:#1e3c72;color:#fff;padding:14px 24px;display:flex;justify-content:space-between;align-items:center}.top a{color:#fff;margin-left:14px;text-decoration:none}.wrap{max-width:700px;margin:32px auto;background:#fff;padding:28px;border-radius:12px;box-shadow:0 2px 10px rgba(0,0,0,.06)}h2{color:#1e3c72;margin-bottom:18px;border-bottom:2px solid #f0f4ff;padding-bottom:10px}.row{display:flex;margin-bottom:10px;font-size:14px}.row .label{width:100px;color:#888;flex-shrink:0}.row .val{color:#333;flex:1}.intro{margin-top:18px;padding:14px;background:#fafbfc;border-radius:6px;line-height:1.8;font-size:14px}.actions{margin-top:20px;display:flex;gap:12px}.btn{padding:10px 24px;border-radius:6px;text-decoration:none;font-size:14px}.btn-read{background:#1e3c72;color:#fff}.btn-back{background:#f0f4ff;color:#1e3c72}</style></head><body>
+<div class="top"><h1>📖 图书详情</h1><div><a href="/elib/read/list">返回书架</a></div></div>
+<div class="wrap">
+{% if book %}
+<h2>{{ book.name }}</h2>
+<div class="row"><div class="label">书名</div><div class="val">{{ book.name }}</div></div>
+<div class="row"><div class="label">作者</div><div class="val">{{ book.author | default(value="—") }}</div></div>
+<div class="row"><div class="label">出版社</div><div class="val">{{ book.publisher | default(value="—") }}</div></div>
+<div class="row"><div class="label">ISBN</div><div class="val">{{ book.isbn | default(value="—") }}</div></div>
+<div class="row"><div class="label">页数</div><div class="val">{{ book.pages }}</div></div>
+<div class="row"><div class="label">价格</div><div class="val">¥ {{ book.price }}</div></div>
+<div class="row"><div class="label">分类</div><div class="val">{{ book.type | default(value="—") }}</div></div>
+<div class="row"><div class="label">书架</div><div class="val">{{ book.fenlei | default(value="—") }}</div></div>
+<div class="row"><div class="label">阅览次数</div><div class="val">{{ book.usertime }}</div></div>
+{% if book.introduce %}
+<div class="intro"><b>内容简介</b><br><br>{{ book.introduce | linebreaksbr }}</div>
+{% endif %}
+<div class="actions">
+  <a class="btn btn-read" href="/elib/read/read?code={{ book.code }}">📖 立即阅览</a>
+  <a class="btn btn-back" href="/elib/read/list">返回书架</a>
+</div>
+{% else %}
+<p>{{ msg }}</p>
+{% endif %}
+</div></body></html>
