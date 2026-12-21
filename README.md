@@ -31,8 +31,9 @@ cargo --version
 ```bash
 cd edu-resource-rs
 
-# 设置会话密钥（必须是 64 字节 = 128 位 hex 字符，可用 openssl rand -hex 64 生成）
-export SESSION_KEY=你的128位hex密钥       # Windows PowerShell: $env:SESSION_KEY="..."
+# 设置会话密钥：必须是 64 字节，即 128 个 hex 字符（每个 hex 字符 4 bit，合计 512 bit）
+# 可用 openssl rand -hex 64 生成；PowerShell 生成方式见发布包《使用说明.txt》
+export SESSION_KEY=你的128个hex字符密钥   # Windows PowerShell: $env:SESSION_KEY="..."
 
 # 运行（首次会自动建库并迁移）。可指定 PORT，默认 3100
 export PORT=3100
