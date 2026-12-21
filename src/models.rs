@@ -58,6 +58,47 @@ pub struct CodeItem {
     pub sort_order: i64,
 }
 
+/// 分类组（代码表），item_count 由查询时统计注入。
+#[derive(Debug, Clone, Serialize, sqlx::FromRow)]
+pub struct CodeCategory {
+    pub id: i64,
+    pub code: String,
+    pub name: String,
+    pub item_count: i64,
+}
+
+/// 资源 + 图书扩展元数据的合并视图，供统一前端编辑/展示。
+#[derive(Debug, Clone, Serialize, sqlx::FromRow)]
+pub struct ResourceView {
+    pub id: i64,
+    pub sn: String,
+    pub name: String,
+    pub res_type: String,
+    pub file_path: String,
+    pub file_size: i64,
+    pub subject: String,
+    pub grade: String,
+    pub edutype: String,
+    pub knowledge_tag: String,
+    pub keyword: String,
+    pub author: String,
+    pub description: String,
+    pub download_count: i64,
+    pub is_checked: bool,
+    pub is_deleted: bool,
+    pub owner_id: Option<i64>,
+    pub created_at: NaiveDateTime,
+    pub updated_at: NaiveDateTime,
+    pub shelf: String,
+    pub isbn: String,
+    pub publisher: String,
+    pub pages: i64,
+    pub price: f64,
+    pub introduce: String,
+    pub file_ext: String,
+    pub elib_file: String,
+}
+
 #[derive(Debug, Clone, Serialize, sqlx::FromRow)]
 pub struct Placard {
     pub id: i64,
@@ -112,6 +153,27 @@ pub struct UpdateResourceRequest {
     pub grade: Option<String>,
     pub description: Option<String>,
     pub is_checked: Option<bool>,
+    pub author: Option<String>,
+    /// 书架分类名；Some("") 表示移出书架。
+    pub shelf: Option<String>,
+    pub isbn: Option<String>,
+    pub publisher: Option<String>,
+    pub pages: Option<i64>,
+    pub price: Option<f64>,
+    pub introduce: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct CodeCategoryRequest {
+    pub code: String,
+    pub name: String,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct CodeItemRequest {
+    pub code: String,
+    pub name: String,
+    pub sort_order: Option<i64>,
 }
 
 #[derive(Debug, Deserialize)]

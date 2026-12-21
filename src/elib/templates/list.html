@@ -1,59 +1,72 @@
 <!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="UTF-8"><title>目录浏览 - elib-rs</title>
 <style>
-body{font-family:"Microsoft YaHei",sans-serif;margin:0;background:#f5f6fa}
-.top{background:#1e3c72;color:#fff;padding:14px 24px;display:flex;justify-content:space-between;align-items:center}
-.top h1{font-size:18px;font-weight:600}
-.top a{color:#fff;text-decoration:none;margin-left:14px}
-.main{padding:24px;max-width:1200px;margin:0 auto}
-.lib-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:14px;margin-bottom:28px}
-.lib-card{background:#fff;padding:18px;border-radius:10px;text-decoration:none;color:#333;box-shadow:0 2px 8px rgba(0,0,0,.06);transition:transform .15s}
-.lib-card:hover{transform:translateY(-2px);box-shadow:0 4px 14px rgba(0,0,0,.1)}
-.lib-card .icon{font-size:28px;margin-bottom:6px}
-.lib-card .name{font-size:14px;font-weight:600}
-.lib-card.missing{opacity:.5;color:#aaa}
-.dir-list,.file-list{margin-top:16px;background:#fff;border-radius:10px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.06)}
-.dir-item,.file-item{display:flex;justify-content:space-between;padding:10px 16px;border-bottom:1px solid #f0f0f0}
-.dir-item:last-child,.file-item:last-child{border-bottom:none}
-.dir-item a,.file-item a{color:#1e3c72;text-decoration:none}
-.dir-item a:hover,.file-item a:hover{text-decoration:underline}
-.file-item .ext{font-size:12px;color:#888;background:#f0f4ff;padding:2px 8px;border-radius:4px}
-.breadcrumb{margin-bottom:14px;color:#666;font-size:13px}
-.breadcrumb a{color:#1e3c72;text-decoration:none}
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body{font-family:"Microsoft YaHei",sans-serif;background:#f5f6fa;color:#333}
+  .wrap{display:flex;height:calc(100vh - 64px)}
+  .side{width:220px;background:#fff;border-right:1px solid #e4e6eb;overflow-y:auto;flex:none}
+  .side h2{font-size:14px;padding:14px 18px 8px;color:#888;font-weight:500;letter-spacing:1px}
+  .side a{display:block;padding:9px 18px;color:#333;text-decoration:none;font-size:14px;border-left:3px solid transparent}
+  .side a:hover{background:#f0f4ff;border-left-color:#2a5298;color:#1e3c72}
+  .side a.active{background:#f0f4ff;border-left-color:#2a5298;color:#1e3c72;font-weight:600}
+  .side .sec{margin-top:8px}
+  .main{flex:1;overflow-y:auto;padding:28px}
+  .lib-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:14px;margin-bottom:28px}
+  .lib-card{background:#fff;padding:18px;border-radius:10px;text-decoration:none;color:#333;box-shadow:0 2px 8px rgba(0,0,0,.06);transition:transform .15s}
+  .lib-card:hover{transform:translateY(-2px);box-shadow:0 4px 14px rgba(0,0,0,.1)}
+  .lib-card .icon{font-size:28px;margin-bottom:6px}
+  .lib-card .name{font-size:14px;font-weight:600}
+  .lib-card.missing{opacity:.5;color:#aaa}
+  .dir-list,.file-list{margin-top:16px;background:#fff;border-radius:10px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+  .dir-item,.file-item{display:flex;justify-content:space-between;padding:10px 16px;border-bottom:1px solid #f0f0f0}
+  .dir-item:last-child,.file-item:last-child{border-bottom:none}
+  .dir-item a,.file-item a{color:#1e3c72;text-decoration:none}
+  .dir-item a:hover,.file-item a:hover{text-decoration:underline}
+  .file-item .ext{font-size:12px;color:#888;background:#f0f4ff;padding:2px 8px;border-radius:4px}
+  .breadcrumb{margin-bottom:14px;color:#666;font-size:13px}
+  .breadcrumb a{color:#1e3c72;text-decoration:none}
+  .subnav{background:#eef2f6;padding:8px 24px;font-size:13px}.subnav a{color:#1f4e79;text-decoration:none;margin-right:16px}.subnav a:hover{text-decoration:underline}
 </style></head><body>
-<div class="top"><a href="/">统一前端</a><h1>📚 电子阅览室</h1><div><a href="/elib/main">返回首页</a><a href="/elib/logout">退出</a></div></div>
-<div class="main">
-{% if show_all_libs %}
-  <h2 style="margin-bottom:14px">📚 选择书架</h2>
-  <div class="lib-grid">
-    {% for lib in all_libraries %}
-    {% if lib.1 == "dir" %}
-      <a class="lib-card" href="/elib/read/list?elib={{ lib.0 }}"><div class="icon">📁</div><div class="name">{{ lib.0 }}</div></a>
-    {% else %}
-      <div class="lib-card missing"><div class="icon">📂</div><div class="name">{{ lib.0 }}（目录不存在）</div></div>
-    {% endif %}
-    {% endfor %}
+{% include "topbar.html" %}
+<div class="subnav"><a href="/elib/main">返回首页</a></div>
+<div class="wrap">
+  <div class="side">
+    {% include "left.html" %}
   </div>
-{% else %}
-  <div class="breadcrumb">📍 {{ elib | default(value="综合图书馆") }} → {{ current_dir }}</div>
-  {% if dirs %}
-    <h3 style="margin:16px 0 8px">📁 子目录</h3>
-    <div class="dir-list">
-    {% for d in dirs %}
-      <div class="dir-item"><a href="/elib/read/list?path={{ d.1 }}">📁 {{ d.0 }}</a></div>
-    {% endfor %}
+  <div class="main">
+  {% if show_all_libs %}
+    <h2 style="margin-bottom:14px">📚 选择书架</h2>
+    <div class="lib-grid">
+      {% for lib in all_libraries %}
+      {% if lib.1 == "dir" %}
+        <a class="lib-card" href="/elib/read/list?elib={{ lib.0 }}"><div class="icon">📁</div><div class="name">{{ lib.0 }}</div></a>
+      {% else %}
+        <div class="lib-card missing"><div class="icon">📂</div><div class="name">{{ lib.0 }}（目录不存在）</div></div>
+      {% endif %}
+      {% endfor %}
     </div>
+  {% else %}
+    <div class="breadcrumb">📍 {% if current_dir %}{{ current_dir | replace(from="/", to=" → ") }}{% else %}综合图书馆{% endif %}</div>
+    {% if dirs %}
+      <h3 style="margin:16px 0 8px">📁 子目录</h3>
+      <div class="dir-list">
+      {% for d in dirs %}
+        <div class="dir-item"><a href="/elib/read/list?path={{ d.1 }}">📁 {{ d.0 }}</a></div>
+      {% endfor %}
+      </div>
+    {% endif %}
+    {% if files %}
+      <h3 style="margin:16px 0 8px">📄 文件（{{ files | length }} 个）</h3>
+      <div class="file-list">
+      {% for f in files %}
+        <div class="file-item"><a href="{{ f.1 }}">📄 {{ f.0 }}</a><span class="ext">{{ f.2 | upper }}</span></div>
+      {% endfor %}
+      </div>
+    {% endif %}
+    {% if not dirs and not files %}
+      <p style="color:#888;padding:40px;text-align:center;background:#fff;border-radius:10px">此目录为空</p>
+    {% endif %}
   {% endif %}
-  {% if files %}
-    <h3 style="margin:16px 0 8px">📄 文件（{{ files | length }} 个）</h3>
-    <div class="file-list">
-    {% for f in files %}
-      <div class="file-item"><a href="{{ f.1 }}">📄 {{ f.0 }}</a><span class="ext">{{ f.2 | upper }}</span></div>
-    {% endfor %}
-    </div>
-  {% endif %}
-  {% if not dirs and not files %}
-    <p style="color:#888;padding:40px;text-align:center;background:#fff;border-radius:10px">此目录为空</p>
-  {% endif %}
-{% endif %}
-</div></body></html>
+  </div>
+</div>
+</body></html>

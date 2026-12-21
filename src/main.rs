@@ -1,4 +1,5 @@
 mod auth;
+mod category_admin;
 mod db;
 mod elib;
 mod handlers;
@@ -231,7 +232,23 @@ async fn serve_app(shutdown: impl Future<Output = ()> + Send + 'static) -> anyho
         // 公告（与 elib-rs 共享）
         .route("/placards", get(handlers::list_placards))
         // 代码表
-        .route("/codes/:category", get(handlers::list_code_items));
+        .route("/codes/:category", get(handlers::list_code_items))
+        // 分类管理（含书架分类）
+        .route(
+            "/categories",
+            get(category_admin::list_categories).post(category_admin::create_category),
+        )
+        .route(
+            "/categories/:id",
+            axum::routing::put(category_admin::update_category)
+                .delete(category_admin::delete_category),
+        )
+        .route("/categories/:id/items", post(category_admin::create_code_item))
+        .route(
+            "/categories/items/:item_id",
+            axum::routing::put(category_admin::update_code_item)
+                .delete(category_admin::delete_code_item),
+        );
 
     // OPDS / WebDAV：独立命名空间，必须放在 ServeDir 回退之前。
     let opds = Router::new()
@@ -252,8 +269,12 @@ async fn serve_app(shutdown: impl Future<Output = ()> + Send + 'static) -> anyho
         .nest("/opds", opds)
         .route("/opds/", get(protocols::opds_catalog))
         .merge(webdav)
+        // 站点根路径即首开主页：已登录直达阅览室，未登录进阅览室登录页。
+        .route("/", get(elib::root_entry))
         .route("/elib/", get(elib::index))
         .nest("/elib", elib::router(state.clone()))
+        // 统一前端（资源管理系统）移到 /manage，仍复用同一份静态页与 API。
+        .nest_service("/manage", ServeDir::new(&static_dir))
         .fallback_service(ServeDir::new(&static_dir))
         .layer(axum::middleware::from_fn_with_state(state.clone(), elib::protect_static))
         .layer(axum::extract::DefaultBodyLimit::max(body_limit))

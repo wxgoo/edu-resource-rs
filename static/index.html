@@ -7,8 +7,19 @@
 <style>
   * { box-sizing: border-box; }
   body { font-family: -apple-system, "Microsoft YaHei", sans-serif; margin: 0; background: #f5f6f8; color: #222; }
-  header { background: #1f4e79; color: #fff; padding: 16px 24px; }
+  header { background: #1f4e79; color: #fff; padding: 16px 24px; position: relative; }
   header h1 { margin: 0; font-size: 20px; }
+  .header-logout { position: absolute; right: 24px; top: 50%; transform: translateY(-50%); padding: 6px 14px; font-size: 13px; background: rgba(255,255,255,.15); color: #fff; border: 1px solid rgba(255,255,255,.4); }
+  .header-logout:hover { background: rgba(255,255,255,.28); }
+  .header-bar { display: flex; align-items: center; justify-content: center; max-width: 1100px; margin: 0 auto; }
+  .header-bar .side { flex: 1; display: flex; align-items: center; min-width: 0; }
+  .header-bar .side.left { justify-content: flex-end; }
+  .header-bar .side.right { justify-content: flex-start; }
+  .header-bar .sep { width: 1px; height: 26px; background: rgba(255,255,255,.45); margin: 0 28px; flex: none; }
+  .header-bar .brand, .header-bar .room-link { display: inline-flex; align-items: center; gap: 8px; font-size: 18px; white-space: nowrap; }
+  .header-bar .icon { font-size: 22px; line-height: 1; }
+  .header-bar .room-link { color: #dce9f5; text-decoration: none; }
+  .header-bar .room-link:hover { color: #fff; text-decoration: underline; }
   .container { max-width: 1100px; margin: 24px auto; padding: 0 16px; }
   .card { background: #fff; border-radius: 8px; padding: 20px; box-shadow: 0 1px 4px rgba(0,0,0,.08); margin-bottom: 16px; }
   input, button, select { font-size: 14px; padding: 8px 10px; border: 1px solid #ccc; border-radius: 4px; }
@@ -30,12 +41,28 @@
   .breadcrumb { color: #555; font-size: 13px; margin: 8px 0 14px; word-break: break-all; }
   .type { display: inline-block; padding: 2px 7px; border-radius: 10px; background: #eef3f8; color: #1f4e79; font-size: 12px; }
   .actions { display: flex; gap: 10px; flex-wrap: wrap; }
+  .grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin: 12px 0 18px; }
+  .grid3 h3 { margin: 0 0 8px; font-size: 14px; color: #1f4e79; }
+  .cat-line { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; }
+  .cat-line input[type=text] { flex: 1; min-width: 0; padding: 5px 7px; font-size: 13px; }
+  .cat-line button { padding: 5px 8px; font-size: 12px; }
+  .modal { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; z-index: 50; }
+  .modal.hidden { display: none; }
+  .modal-box { background: #fff; border-radius: 8px; padding: 20px; width: min(760px, 94vw); max-height: 88vh; overflow: auto; }
+  .modal-box h2 { margin-top: 0; }
+  .field { display: flex; flex-direction: column; gap: 4px; }
+  .field label { font-size: 12px; color: #666; }
+  .field input, .field select { width: 100%; }
 </style>
 </head>
 <body>
 <header>
-  <h1>教学资源库与管理系统 · Rust 版</h1>
-  <div style="margin-top:6px"><a href="/elib/" style="color:#dce9f5;text-decoration:none">进入电子阅览室（书架分类 / 公告 / 检索）→</a></div>
+  <div class="header-bar">
+    <div class="side left"><span class="brand"><span class="icon">🎬</span>资源管理系统</span></div>
+    <div class="sep"></div>
+    <div class="side right"><a class="room-link" href="/elib/"><span class="icon">📚</span>阅览室</a></div>
+  </div>
+  <button id="headerLogout" class="header-logout hidden" onclick="doLogout()">退出</button>
 </header>
 <div class="container">
   <div id="loginCard" class="card">
@@ -50,7 +77,7 @@
 
   <div id="mainCard" class="hidden">
     <div class="card">
-      <h2>媒体浏览器 <button style="float:right" onclick="doLogout()">退出</button></h2>
+      <h2>媒体浏览器</h2>
       <div class="hint" style="margin-bottom:12px">
         只读浏览服务端 MEDIA_DIR 目录。支持 PDF、EPUB/MOBI/AZW3、MP3/WAV/OGG/M4A/FLAC/AAC、MP4/WEBM/OGV/MOV/MKV/AVI、常见图片和文本。
         EPUB 等电子书与部分浏览器不支持的音视频格式以下载方式打开。
@@ -82,29 +109,84 @@
           <input id="fName" name="name" type="text" placeholder="资源名称（留空用文件名）">
           <input id="fSn" name="sn" type="text" placeholder="编号（留空自动生成）">
         </div>
-        <div class="row">
-          <input id="fType" name="res_type" type="text" placeholder="类型（课件/视频/…）">
-          <input id="fSubject" name="subject" type="text" placeholder="学科">
-          <input id="fGrade" name="grade" type="text" placeholder="年级">
+        <div class="grid3">
+          <div class="field"><label>资源类型</label><select id="fType" name="res_type"></select></div>
+          <div class="field"><label>学科</label><select id="fSubject" name="subject"></select></div>
+          <div class="field"><label>年级</label><select id="fGrade" name="grade"></select></div>
+        </div>
+        <div class="grid3">
+          <div class="field"><label>书架分类（选择后图书进入电子阅览室对应书架）</label><select id="fShelf" name="shelf"></select></div>
+          <div class="field"><label>作者 / 主讲人（可选）</label><input id="fAuthor" name="author" type="text" placeholder="作者"></div>
         </div>
         <button id="uploadBtn" type="submit">上传</button>
-        <div class="hint">可一次选择多个文件批量上传；批量时名称使用各文件名、编号留空自动生成，类型/学科/年级对全部文件生效。</div>
+        <div class="hint">可一次选择多个文件批量上传；批量时名称使用各文件名、编号留空自动生成，类型/学科/年级/书架分类对全部文件生效。分类选项在下方“分类管理”中维护。</div>
         <div class="hint">上传白名单：jpg/png/gif/bmp/webp、pdf/doc/docx/xls/xlsx/ppt/pptx/txt/md/csv、zip/rar/7z、mp3/mp4。</div>
         <div id="uploadMsg" class="msg"></div>
       </form>
     </div>
 
     <div class="card">
-      <h2>资源列表</h2>
+      <h2>分类管理 <button class="secondary" style="float:right" onclick="loadAllCategories()">刷新</button></h2>
+      <div class="hint" style="margin-bottom:12px">
+        资源类型 / 学科 / 年级 / 书架分类统一在此维护。书架分类同时对应电子阅览室的目录，修改名称会同步迁移图书。
+      </div>
+      <div class="row">
+        <select id="catGroup" onchange="loadCatItems()"></select>
+        <input id="catNewCode" type="text" placeholder="新分类标识（英文）">
+        <input id="catNewName" type="text" placeholder="新分类名称">
+        <button onclick="addCategory()">新增分类组</button>
+        <button class="secondary" onclick="renameCategory()">重命名当前组</button>
+        <button class="secondary" onclick="deleteCategory()">删除当前组</button>
+      </div>
+      <div class="row">
+        <input id="itemNewCode" type="text" placeholder="分类项标识">
+        <input id="itemNewName" type="text" placeholder="分类项名称">
+        <button onclick="addCatItem()">添加分类项</button>
+      </div>
+      <table>
+        <thead><tr><th>标识</th><th>名称</th><th>排序</th><th>操作</th></tr></thead>
+        <tbody id="catItemsBody"></tbody>
+      </table>
+      <div id="catMsg" class="msg"></div>
+    </div>
+
+    <div class="card">
+      <h2>资源与图书管理</h2>
       <div class="row" style="margin-bottom:12px">
         <input id="search" type="text" placeholder="搜索资源名称/关键词">
         <button onclick="loadResources()">搜索</button>
       </div>
       <table>
-        <thead><tr><th>编号</th><th>名称</th><th>类型</th><th>学科</th><th>年级</th><th>大小</th><th>下载数</th><th>操作</th></tr></thead>
+        <thead><tr><th>编号</th><th>名称</th><th>类型</th><th>学科</th><th>年级</th><th>书架</th><th>大小</th><th>下载数</th><th>操作</th></tr></thead>
         <tbody id="resBody"></tbody>
       </table>
       <div id="mainMsg" class="msg"></div>
+    </div>
+  </div>
+
+  <div id="editModal" class="modal hidden" onclick="if(event.target===this) closeEdit()">
+    <div class="modal-box">
+      <h2>编辑资源 / 图书</h2>
+      <div class="grid3">
+        <div class="field"><label>名称</label><input id="eName" type="text"></div>
+        <div class="field"><label>编号（不可修改）</label><input id="eSn" type="text" disabled></div>
+        <div class="field"><label>作者</label><input id="eAuthor" type="text"></div>
+        <div class="field"><label>资源类型</label><select id="eType"></select></div>
+        <div class="field"><label>学科</label><select id="eSubject"></select></div>
+        <div class="field"><label>年级</label><select id="eGrade"></select></div>
+        <div class="field"><label>书架分类</label><select id="eShelf"></select></div>
+        <div class="field"><label>ISBN</label><input id="eIsbn" type="text"></div>
+        <div class="field"><label>出版社</label><input id="ePublisher" type="text"></div>
+        <div class="field"><label>页数</label><input id="ePages" type="number" min="0"></div>
+        <div class="field"><label>价格</label><input id="ePrice" type="number" min="0" step="0.01"></div>
+      </div>
+      <div class="field" style="margin:12px 0"><label>简介 / 描述</label><textarea id="eIntroduce" rows="3" style="padding:8px;border:1px solid #ccc;border-radius:4px"></textarea></div>
+      <div class="row">
+        <button onclick="saveResource()">保存</button>
+        <button class="secondary" onclick="closeEdit()">取消</button>
+        <span class="hint" id="editFileHint"></span>
+      </div>
+      <div id="editMsg" class="msg"></div>
     </div>
   </div>
 </div>
@@ -132,7 +214,9 @@ async function doLogin() {
     document.getElementById('loginMsg').textContent = '';
     document.getElementById('loginCard').classList.add('hidden');
     document.getElementById('mainCard').classList.remove('hidden');
+    document.getElementById('headerLogout').classList.remove('hidden');
     loadMedia('');
+    loadAllCategories();
     loadResources();
   } catch (e) {
     document.getElementById('loginMsg').textContent = e.message;
@@ -231,7 +315,9 @@ async function doUpload(event) {
   const shared = {
     res_type: document.getElementById('fType').value,
     subject: document.getElementById('fSubject').value,
-    grade: document.getElementById('fGrade').value
+    grade: document.getElementById('fGrade').value,
+    shelf: document.getElementById('fShelf').value,
+    author: document.getElementById('fAuthor').value
   };
   btn.disabled = true;
   let ok = 0;
@@ -245,6 +331,8 @@ async function doUpload(event) {
       form.append('res_type', shared.res_type);
       form.append('subject', shared.subject);
       form.append('grade', shared.grade);
+      form.append('shelf', shared.shelf);
+      form.append('author', shared.author);
       if (single) {
         form.append('name', document.getElementById('fName').value);
         form.append('sn', document.getElementById('fSn').value);
@@ -276,11 +364,231 @@ async function loadResources() {
     document.getElementById('resBody').innerHTML = list.map(r => `
       <tr>
         <td>${esc(r.sn)}</td><td>${esc(r.name)}</td><td>${esc(r.res_type)}</td>
-        <td>${esc(r.subject)}</td><td>${esc(r.grade)}</td><td>${fmtSize(r.file_size)}</td>
-        <td>${r.download_count}</td>
-        <td>${r.file_path ? `<a class="dl" href="/api/resources/${r.id}/download">下载</a>` : '—'}</td>
-      </tr>`).join('') || '<tr><td colspan="8">暂无数据</td></tr>';
+        <td>${esc(r.subject)}</td><td>${esc(r.grade)}</td><td>${esc(r.shelf) || '—'}</td>
+        <td>${fmtSize(r.file_size)}</td><td>${r.download_count}</td>
+        <td><div class="actions">
+          <a class="dl" onclick="openEdit(${r.id})">编辑</a>
+          ${r.file_path ? `<a class="dl" href="/api/resources/${r.id}/download">下载</a>` : ''}
+          <a class="dl" onclick="delResource(${r.id})">删除</a>
+        </div></td>
+      </tr>`).join('') || '<tr><td colspan="9">暂无数据</td></tr>';
     document.getElementById('mainMsg').textContent = '';
+  } catch (e) {
+    document.getElementById('mainMsg').textContent = e.message;
+  }
+}
+
+// ---------- 分类管理 ----------
+let catGroups = [];
+let currentCat = null;
+let editingId = null;
+
+function fillSelect(id, items, withEmpty, emptyLabel) {
+  const el = document.getElementById(id);
+  const keep = el.value;
+  el.innerHTML = (withEmpty ? `<option value="">${esc(emptyLabel)}</option>` : '') +
+    items.map(i => `<option value="${esc(i.name)}">${esc(i.name)}</option>`).join('');
+  if (items.some(i => i.name === keep)) el.value = keep;
+}
+
+async function loadAllCategories() {
+  try {
+    catGroups = await api('/categories');
+    const sel = document.getElementById('catGroup');
+    const keep = sel.value;
+    sel.innerHTML = catGroups.map(c => `<option value="${c.id}">${esc(c.name)}（${c.item_count}）</option>`).join('');
+    if (catGroups.some(c => String(c.id) === keep)) sel.value = keep;
+    currentCat = catGroups.find(c => String(c.id) === sel.value) || catGroups[0] || null;
+    for (const [id, code, label] of [
+      ['fType', 'filetype', '（不填写）'], ['fSubject', 'subject', '（不填写）'],
+      ['fGrade', 'grade', '（不填写）'], ['fShelf', 'shelf', '（不放入书架）'],
+      ['eType', 'filetype', '（不填写）'], ['eSubject', 'subject', '（不填写）'],
+      ['eGrade', 'grade', '（不填写）'], ['eShelf', 'shelf', '（不放入书架）']
+    ]) {
+      try { fillSelect(id, await api('/codes/' + code), true, label); } catch (_) { fillSelect(id, [], true, label); }
+    }
+    await loadCatItems();
+    setCatMsg('');
+  } catch (e) {
+    setCatMsg(e.message);
+  }
+}
+
+function setCatMsg(text, ok = false) {
+  const m = document.getElementById('catMsg');
+  m.textContent = text;
+  m.className = ok ? 'msg ok' : 'msg';
+}
+
+async function loadCatItems() {
+  const cat = catGroups.find(c => String(c.id) === document.getElementById('catGroup').value);
+  currentCat = cat || null;
+  const body = document.getElementById('catItemsBody');
+  if (!cat) { body.innerHTML = '<tr><td colspan="4">暂无分类组</td></tr>'; return; }
+  try {
+    const items = await api('/codes/' + cat.code);
+    body.innerHTML = items.map(i => `
+      <tr>
+        <td><input type="text" id="ic_${i.id}" value="${esc(i.code)}"></td>
+        <td><input type="text" id="in_${i.id}" value="${esc(i.name)}"></td>
+        <td><input type="number" id="is_${i.id}" value="${i.sort_order}" style="width:80px"></td>
+        <td><div class="actions">
+          <a class="dl" onclick="saveCatItem(${i.id})">保存</a>
+          <a class="dl" onclick="delCatItem(${i.id})">删除</a>
+        </div></td>
+      </tr>`).join('') || '<tr><td colspan="4">该组暂无分类项</td></tr>';
+  } catch (e) {
+    setCatMsg(e.message);
+  }
+}
+
+function catPayload(code, name, sort) {
+  return { method: 'POST', headers: { 'Content-Type': 'application/json' },
+           body: JSON.stringify({ code, name, sort_order: sort }) };
+}
+
+async function addCategory() {
+  const code = document.getElementById('catNewCode').value.trim();
+  const name = document.getElementById('catNewName').value.trim();
+  if (!code || !name) { setCatMsg('请填写分类标识和名称'); return; }
+  try {
+    await api('/categories', catPayload(code, name, 0));
+    document.getElementById('catNewCode').value = '';
+    document.getElementById('catNewName').value = '';
+    await loadAllCategories();
+    setCatMsg('已新增分类组：' + name, true);
+  } catch (e) { setCatMsg(e.message); }
+}
+
+async function renameCategory() {
+  if (!currentCat) { setCatMsg('请先选择分类组'); return; }
+  const name = prompt('新的分类名称', currentCat.name);
+  if (!name || !name.trim()) return;
+  try {
+    await api('/categories/' + currentCat.id, {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code: currentCat.code, name: name.trim() })
+    });
+    await loadAllCategories();
+    setCatMsg('已重命名', true);
+  } catch (e) { setCatMsg(e.message); }
+}
+
+async function deleteCategory() {
+  if (!currentCat) { setCatMsg('请先选择分类组'); return; }
+  if (!confirm('确定删除分类组“' + currentCat.name + '”及其全部选项？')) return;
+  try {
+    await api('/categories/' + currentCat.id, { method: 'DELETE' });
+    await loadAllCategories();
+    setCatMsg('已删除', true);
+  } catch (e) { setCatMsg(e.message); }
+}
+
+async function addCatItem() {
+  if (!currentCat) { setCatMsg('请先选择分类组'); return; }
+  const code = document.getElementById('itemNewCode').value.trim();
+  const name = document.getElementById('itemNewName').value.trim();
+  if (!code || !name) { setCatMsg('请填写分类项标识和名称'); return; }
+  try {
+    await api('/categories/' + currentCat.id + '/items', catPayload(code, name, 0));
+    document.getElementById('itemNewCode').value = '';
+    document.getElementById('itemNewName').value = '';
+    await loadAllCategories();
+    setCatMsg('已添加分类项：' + name, true);
+  } catch (e) { setCatMsg(e.message); }
+}
+
+async function saveCatItem(id) {
+  if (!currentCat) return;
+  const code = document.getElementById('ic_' + id).value.trim();
+  const name = document.getElementById('in_' + id).value.trim();
+  const sort = parseInt(document.getElementById('is_' + id).value, 10) || 0;
+  if (!code || !name) { setCatMsg('标识和名称不能为空'); return; }
+  try {
+    await api('/categories/items/' + id, {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code, name, sort_order: sort })
+    });
+    await loadAllCategories();
+    setCatMsg('已保存', true);
+  } catch (e) { setCatMsg(e.message); }
+}
+
+async function delCatItem(id) {
+  if (!confirm('确定删除该分类项？其下的图书将归入“未分类”。')) return;
+  try {
+    await api('/categories/items/' + id, { method: 'DELETE' });
+    await loadAllCategories();
+    setCatMsg('已删除', true);
+  } catch (e) { setCatMsg(e.message); }
+}
+
+// ---------- 资源 / 图书编辑 ----------
+async function openEdit(id) {
+  try {
+    const r = await api('/resources/' + id);
+    editingId = id;
+    document.getElementById('eName').value = r.name || '';
+    document.getElementById('eSn').value = r.sn || '';
+    document.getElementById('eAuthor').value = r.author || '';
+    fillSelect('eType', await api('/codes/filetype'), true, '（不填写）');
+    fillSelect('eSubject', await api('/codes/subject'), true, '（不填写）');
+    fillSelect('eGrade', await api('/codes/grade'), true, '（不填写）');
+    fillSelect('eShelf', await api('/codes/shelf'), true, '（不放入书架）');
+    document.getElementById('eType').value = r.res_type || '';
+    document.getElementById('eSubject').value = r.subject || '';
+    document.getElementById('eGrade').value = r.grade || '';
+    document.getElementById('eShelf').value = r.shelf || '';
+    document.getElementById('eIsbn').value = r.isbn || '';
+    document.getElementById('ePublisher').value = r.publisher || '';
+    document.getElementById('ePages').value = r.pages || 0;
+    document.getElementById('ePrice').value = r.price || 0;
+    document.getElementById('eIntroduce').value = r.introduce || r.description || '';
+    document.getElementById('editFileHint').textContent = r.file_path ? '文件：' + r.file_path : '无关联文件（仅元数据）';
+    document.getElementById('editMsg').textContent = '';
+    document.getElementById('editModal').classList.remove('hidden');
+  } catch (e) {
+    document.getElementById('mainMsg').textContent = e.message;
+  }
+}
+
+function closeEdit() {
+  editingId = null;
+  document.getElementById('editModal').classList.add('hidden');
+}
+
+async function saveResource() {
+  if (editingId === null) return;
+  const val = id => document.getElementById(id).value;
+  const num = id => { const n = Number(val(id)); return isNaN(n) ? 0 : n; };
+  const payload = {
+    name: val('eName'), author: val('eAuthor'), res_type: val('eType'),
+    subject: val('eSubject'), grade: val('eGrade'), shelf: val('eShelf'),
+    isbn: val('eIsbn'), publisher: val('ePublisher'),
+    pages: num('ePages'), price: num('ePrice'),
+    introduce: val('eIntroduce'), description: val('eIntroduce')
+  };
+  try {
+    await api('/resources/' + editingId, {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    closeEdit();
+    await loadResources();
+    document.getElementById('mainMsg').textContent = '已保存';
+    document.getElementById('mainMsg').className = 'msg ok';
+  } catch (e) {
+    document.getElementById('editMsg').textContent = e.message;
+  }
+}
+
+async function delResource(id) {
+  if (!confirm('确定删除该资源/图书？此操作会同时移除书架中的副本。')) return;
+  try {
+    await api('/resources/' + id, { method: 'DELETE' });
+    await loadResources();
+    document.getElementById('mainMsg').textContent = '已删除';
+    document.getElementById('mainMsg').className = 'msg ok';
   } catch (e) {
     document.getElementById('mainMsg').textContent = e.message;
   }
@@ -297,11 +605,14 @@ async function bootstrap() {
     await api('/auth/me');
     document.getElementById('loginCard').classList.add('hidden');
     document.getElementById('mainCard').classList.remove('hidden');
+    document.getElementById('headerLogout').classList.remove('hidden');
     loadMedia('');
+    loadAllCategories();
     loadResources();
   } catch (_) {
     document.getElementById('loginCard').classList.remove('hidden');
     document.getElementById('mainCard').classList.add('hidden');
+    document.getElementById('headerLogout').classList.add('hidden');
   }
 }
 bootstrap();

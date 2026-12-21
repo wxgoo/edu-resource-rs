@@ -108,6 +108,22 @@ enum Kind {
     SevenZ,
     Mp3,
     Mp4,
+    /// EPUB 是 ZIP 容器，首个条目固定为 mimetype（内容 application/epub+zip）。
+    Epub,
+    /// MOBI / AZW3（KF8）：Palm 数据库，偏移 60 处为 BOOKMOBI / TEXtREAd。
+    Mobi,
+    Wav,
+    Ogg,
+    Flac,
+    Aac,
+    /// Matroska 家族：WebM / MKV，以 EBML 头 1A 45 DF A3 开头。
+    Ebml,
+    Avi,
+    Djvu,
+    Chm,
+    Rtf,
+    /// PE / ELF 可执行文件魔数，任何情况下都拒绝。
+    Executable,
     Text,
     Unknown,
 }
@@ -130,17 +146,47 @@ fn sniff(head: &[u8]) -> Kind {
     } else if starts(head, b"%PDF-") {
         Kind::Pdf
     } else if starts(head, b"PK\x03\x04") || starts(head, b"PK\x05\x06") || starts(head, b"PK\x07\x08") {
-        Kind::Zip
+        // EPUB/OOXML 都是 ZIP 容器：靠内部条目区分，先识别再回退到普通 ZIP。
+        if head.windows(9).any(|w| w == b"mimetype") {
+            Kind::Epub
+        } else if head.windows(17).any(|w| w == b"word/document.xml")
+            || head.windows(17).any(|w| w == b"xl/workbook.xml")
+            || head.windows(17).any(|w| w == b"ppt/presentation.xml")
+        {
+            Kind::Zip
+        } else {
+            Kind::Zip
+        }
     } else if starts(head, &[0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1]) {
         Kind::Ole2
     } else if starts(head, b"Rar!\x1a\x07") {
         Kind::Rar
     } else if starts(head, &[0x37, 0x7A, 0xBC, 0xAF, 0x27, 0x1C]) {
         Kind::SevenZ
+    } else if head.get(60..68) == Some(b"BOOKMOBI") || head.get(60..68) == Some(b"TEXtREAd") {
+        Kind::Mobi
+    } else if starts(head, b"ITSF") {
+        Kind::Chm
+    } else if starts(head, b"AT&TFORM") || head.get(0..4) == Some(b"FORM") && head.get(8..12) == Some(b"DJVU") {
+        Kind::Djvu
+    } else if starts(head, b"{\\rtf") {
+        Kind::Rtf
+    } else if starts(head, b"RIFF") && head.get(8..12) == Some(b"WAVE") {
+        Kind::Wav
+    } else if starts(head, b"OggS") {
+        Kind::Ogg
+    } else if starts(head, b"fLaC") {
+        Kind::Flac
+    } else if starts(head, &[0x1A, 0x45, 0xDF, 0xA3]) {
+        Kind::Ebml
+    } else if starts(head, &[0xFF, 0xF1]) || starts(head, &[0xFF, 0xF9]) {
+        Kind::Aac
     } else if starts(head, b"ID3") || starts(head, &[0xFF, 0xFB]) || starts(head, &[0xFF, 0xF3]) {
         Kind::Mp3
     } else if head.get(4..8) == Some(b"ftyp") {
         Kind::Mp4
+    } else if starts(head, b"MZ") || starts(head, &[0x7F, b'E', b'L', b'F']) {
+        Kind::Executable
     } else if looks_like_text(head) {
         Kind::Text
     } else {
@@ -199,6 +245,24 @@ const TEXT_WEBSHELL_MARKERS: &[&str] = &[
     "createobject(",
 ];
 
+/// 电子书/文档类扩展名：魔数多样或私有格式，无法可靠嗅探，
+/// 只要不是可执行文件/脚本（由 DANGEROUS_EXTS 与 sniff 的 Executable 拦截）即放行。
+/// 这些文件一律以下载方式提供，不在浏览器内执行。
+const EBOOK_LOOSE: &[Kind] = &[
+    Kind::Unknown,
+    Kind::Text,
+    Kind::Zip,
+    Kind::Rar,
+    Kind::SevenZ,
+    Kind::Ole2,
+    Kind::Pdf,
+    Kind::Epub,
+    Kind::Mobi,
+    Kind::Djvu,
+    Kind::Chm,
+    Kind::Rtf,
+];
+
 /// 扩展名 → 允许的真实类型（魔数必须落在其中）。
 fn allowed_kinds(ext: &str) -> Option<&'static [Kind]> {
     match ext {
@@ -208,13 +272,32 @@ fn allowed_kinds(ext: &str) -> Option<&'static [Kind]> {
         "bmp" => Some(&[Kind::Bmp]),
         "webp" => Some(&[Kind::Webp]),
         "pdf" => Some(&[Kind::Pdf]),
+        // 电子书：魔数明确的走严格校验，私有格式走宽松集合。
+        "epub" => Some(&[Kind::Epub, Kind::Zip]),
+        "mobi" | "azw" | "azw3" | "prc" => Some(&[Kind::Mobi, Kind::Unknown, Kind::Zip, Kind::Ole2]),
+        "djvu" | "djv" => Some(&[Kind::Djvu, Kind::Unknown]),
+        "chm" => Some(&[Kind::Chm, Kind::Unknown, Kind::Ole2]),
+        "cbz" => Some(&[Kind::Zip]),
+        "cbr" => Some(&[Kind::Rar]),
+        "rtf" => Some(&[Kind::Rtf, Kind::Text]),
+        // 国产/私有 ebook 格式：无可靠魔数，宽松放行（可执行文件已被 sniff 拦截）。
+        "caj" | "nh" | "kdh" | "teb" | "ebx" | "wdl" | "pdg" => Some(EBOOK_LOOSE),
         "doc" | "xls" | "ppt" => Some(&[Kind::Ole2]),
         "docx" | "xlsx" | "pptx" => Some(&[Kind::Zip]),
         "zip" => Some(&[Kind::Zip]),
         "rar" => Some(&[Kind::Rar]),
         "7z" => Some(&[Kind::SevenZ]),
         "mp3" => Some(&[Kind::Mp3]),
+        "wav" => Some(&[Kind::Wav]),
+        "ogg" => Some(&[Kind::Ogg]),
+        "m4a" => Some(&[Kind::Mp4]),
+        "flac" => Some(&[Kind::Flac]),
+        "aac" => Some(&[Kind::Aac]),
         "mp4" => Some(&[Kind::Mp4]),
+        "webm" | "mkv" => Some(&[Kind::Ebml]),
+        "ogv" => Some(&[Kind::Ogg, Kind::Ebml]),
+        "mov" => Some(&[Kind::Mp4]),
+        "avi" => Some(&[Kind::Avi, Kind::Unknown]),
         "txt" | "md" | "csv" => Some(&[Kind::Text]),
         _ => None,
     }
@@ -553,6 +636,34 @@ mod tests {
         let ok = Validated::check("photo.png", "image/png", head).unwrap();
         assert_eq!(ok.ext, "png");
         assert_eq!(ok.original_name, "photo.png");
+    }
+
+    #[test]
+    fn accepts_ebook_formats() {
+        // EPUB：ZIP 容器，首个条目为 mimetype
+        let epub = b"PK\x03\x04\x14\x00\x00\x00\x08\x00mimetypeapplication/epub+zip";
+        assert_eq!(Validated::check("book.epub", "application/epub+zip", epub).unwrap().ext, "epub");
+        // MOBI：偏移 60 处 BOOKMOBI
+        let mut mobi = vec![0u8; 80];
+        mobi[60..68].copy_from_slice(b"BOOKMOBI");
+        assert_eq!(Validated::check("book.mobi", "application/x-mobipocket-ebook", &mobi).unwrap().ext, "mobi");
+        // 私有格式（魔数多样）宽松放行
+        assert_eq!(Validated::check("paper.caj", "application/octet-stream", b"CAJ\x01\x00data").unwrap().ext, "caj");
+        let djvu = b"AT&TFORM\x00\x00\x00\x10DJVUdata";
+        assert_eq!(Validated::check("book.djvu", "image/vnd.djvu", djvu).unwrap().ext, "djvu");
+        let chm = b"ITSF\x03\x00\x00\x00data";
+        assert_eq!(Validated::check("guide.chm", "application/octet-stream", chm).unwrap().ext, "chm");
+        let rtf = b"{\\rtf1\\ansi hello}";
+        assert_eq!(Validated::check("doc.rtf", "application/rtf", rtf).unwrap().ext, "rtf");
+    }
+
+    #[test]
+    fn rejects_disguised_executable_as_ebook() {
+        // 即便扩展名是宽松的电子书格式，可执行文件魔数仍须拒绝
+        let pe = b"MZ\x90\x00\x03\x00\x00\x00";
+        assert!(Validated::check("evil.caj", "application/octet-stream", pe).is_err());
+        let elf = b"\x7fELF\x02\x01\x01\x00";
+        assert!(Validated::check("evil.nh", "application/octet-stream", elf).is_err());
     }
 
     #[test]

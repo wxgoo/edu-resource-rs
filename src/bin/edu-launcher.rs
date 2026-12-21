@@ -159,6 +159,25 @@ fn save_key_file(key: &str) -> std::io::Result<()> {
     fs::write(path, key)
 }
 
+/// 若存在 edu-resource-rs.exe.new，则用其替换主程序。
+/// 服务停止后 exe 不再被占用，此时替换最可靠；失败时记录状态，不影响后续操作。
+fn replace_exe_if_newer() {
+    let root = root_dir();
+    let exe = root.join("edu-resource-rs.exe");
+    let new_exe = root.join("edu-resource-rs.exe.new");
+    if !new_exe.exists() {
+        return;
+    }
+    match fs::rename(&new_exe, &exe) {
+        Ok(_) => {
+            let _ = append_status("已替换为主程序新版本。");
+        }
+        Err(e) => {
+            let _ = append_status(&format!("主程序更新失败（可能被占用）：{}", e));
+        }
+    }
+}
+
 fn generate_key() -> String {
     // 系统 CSPRNG 输出 64 字节 = 128 个 hex 字符
     let mut bytes = [0u8; 64];
@@ -498,17 +517,7 @@ fn on_command(id: i32) {
             }
             let root = root_dir();
             let exe = root.join("edu-resource-rs.exe");
-            let new_exe = root.join("edu-resource-rs.exe.new");
-            if new_exe.exists() {
-                match fs::rename(&new_exe, &exe) {
-                    Ok(_) => {
-                        let _ = append_status("已替换为主程序新版本。");
-                    }
-                    Err(e) => {
-                        let _ = append_status(&format!("主程序更新失败（可能被占用）：{}", e));
-                    }
-                }
-            }
+            replace_exe_if_newer();
             if !exe.exists() {
                 unsafe {
                     message_box("缺少程序", "当前目录未找到 edu-resource-rs.exe。", MB_ICONERROR);
@@ -562,6 +571,9 @@ fn on_command(id: i32) {
                 unsafe { message_box("写入环境失败", &e.to_string(), MB_ICONERROR) };
                 return;
             }
+            // 重装前先停旧服务，释放 exe 占用，再用 .new 替换为主程序。
+            let _ = run_hidden(&mut Command::new("sc.exe").args(["stop", SERVICE_NAME]));
+            replace_exe_if_newer();
             let root = root_dir();
             let exe = root.join("edu-resource-rs.exe");
             let mut installed = false;
@@ -608,6 +620,7 @@ fn on_command(id: i32) {
                 return;
             }
             let _ = run_hidden(&mut Command::new("sc.exe").args(["stop", SERVICE_NAME]));
+            replace_exe_if_newer();
             let root = root_dir();
             let exe = root.join("edu-resource-rs.exe");
             match run_hidden(&mut Command::new(&exe).arg("--uninstall-service")) {
@@ -635,7 +648,13 @@ fn on_command(id: i32) {
                 unsafe { message_box("缺少程序", "当前目录未找到 seed_admin.exe。", MB_ICONERROR) };
                 return;
             }
-            match run_hidden(&mut Command::new(&seed).arg(&cfg.username).arg(&pass)) {
+            let mut seed_cmd = Command::new(&seed);
+            seed_cmd
+                .arg(&cfg.username)
+                .arg(&pass)
+                .current_dir(&root)
+                .env("DATABASE_URL", root.join("data").join("edu.db"));
+            match run_hidden(&mut seed_cmd) {
                 Ok(out) => {
                     let _ = append_status(&format!("管理员创建结果：{}", out));
                     unsafe { set_text(GetDlgItem(MAIN_HWND, ID_PASS), "") };

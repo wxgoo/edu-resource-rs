@@ -21,16 +21,40 @@
 <div class="box">
   <h1>📚 电子阅览室</h1>
   <div class="sub">elib-rs · 原版克隆 + 现代化</div>
-  {% if error %}<div class="err">{{ error }}</div>{% endif %}
-  <form method="post" action="/elib/login">
+  <div id="err" class="err" style="display:none"></div>
+  <form id="f" onsubmit="return doLogin(event)">
     <label>用户名</label>
-    <input type="text" name="username" required autofocus>
+    <input type="text" name="username" id="u" required autofocus>
     <label>密码</label>
-    <input type="password" name="passwd" required>
+    <input type="password" name="passwd" id="p" required>
     <button type="submit">登 录</button>
   </form>
   <div class="tip">系统不预设默认账号密码 · 请用 seed_admin.exe 创建管理员</div>
-  <div class="tip" style="margin-top:12px"><a href="/" style="color:#1e3c72">返回统一前端</a></div>
+  <div class="tip" style="margin-top:12px"><a href="/manage" style="color:#1e3c72">进入资源管理系统</a></div>
 </div>
+<script>
+async function doLogin(e) {
+  e.preventDefault();
+  const err = document.getElementById('err');
+  err.style.display = 'none';
+  try {
+    const r = await fetch('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        username: document.getElementById('u').value,
+        password: document.getElementById('p').value
+      })
+    });
+    const data = await r.json();
+    if (!r.ok || !data.ok) throw new Error((data && data.error) || '登录失败');
+    location.href = '/elib/main';
+  } catch (ex) {
+    err.textContent = ex.message || '登录失败，请检查用户名密码';
+    err.style.display = 'block';
+  }
+  return false;
+}
+</script>
 </body>
 </html>

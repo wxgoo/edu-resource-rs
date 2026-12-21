@@ -29,16 +29,10 @@
   .quick .emoji { font-size: 28px; margin-bottom: 6px; }
   .quick .title { font-size: 15px; font-weight: 600; }
   .quick .desc { font-size: 12px; color: #888; margin-top: 4px; }
-</style>
+.subnav{background:#eef2f6;padding:8px 24px;font-size:13px}.subnav a{color:#1f4e79;text-decoration:none;margin-right:16px}.subnav a:hover{text-decoration:underline}</style>
 </head>
 <body>
-<div class="top"><a href="/">统一前端</a>
-  <h1>📚 电子阅览室</h1>
-  <div class="user">
-    当前用户: <b>{{ user }}</b>{% if admin %} (管理员){% endif %}
-    <a href="/elib/logout">退出</a>
-  </div>
-</div>
+{% include "topbar.html" %}
 <div class="wrap">
   <div class="side">
     {% include "left.html" %}

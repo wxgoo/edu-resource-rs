@@ -24,18 +24,11 @@
 
 **图形启动器（推荐，Windows）**
 
-双击 `edu-launcher.exe`：首次进入自动生成 128 字符会话密钥并填入默认目录，按需修改后点“保存配置”，在下方填用户名/密码点“创建管理员”，再点“启动服务”或“安装为服务”。安装/卸载服务需右键“以管理员身份运行”启动器。原有 `start.bat` / `start.ps1` / `install-service.ps1` / `uninstall-service.ps1` 仅作兼容保留，能力已全部内置到启动器。
+双击 `edu-launcher.exe`：首次进入自动生成 128 字符会话密钥并填入默认目录，按需修改后点“保存配置”，在下方填用户名/密码点“创建管理员”，再点“启动服务”或“安装为服务”。安装/卸载服务需右键“以管理员身份运行”启动器。四个旧脚本（`start.bat` / `start.ps1` / `install-service.ps1` / `uninstall-service.ps1`）已移除，能力全部内置到启动器。
 
 **Windows 服务（无控制台窗口，适合常驻）**
 
-以管理员身份打开 PowerShell，进入发布包目录：
-
-```powershell
-.\seed_admin.exe admin "强密码"   # 仅首次
-.\install-service.ps1
-```
-
-服务名 `EduResourceRs`，开机自动启动。安装脚本会生成并保存 `SESSION_KEY`，把数据库、媒体、电子阅览室、上传、证书、静态页面路径全部写成绝对路径写入服务环境，因此不依赖当前登录用户，也不会出现 cmd 窗口。卸载执行 `.\uninstall-service.ps1`。访问地址仍为 `https://localhost:3100`。
+右键 `edu-launcher.exe` →“以管理员身份运行”，点“安装为服务”即可。服务名 `EduResourceRs`，开机自动启动。启动器会生成并保存 `SESSION_KEY`，把数据库、媒体、电子阅览室、上传、证书、静态页面路径全部写成绝对路径写入服务环境，因此不依赖当前登录用户，也不会出现 cmd 窗口。卸载同样在管理员启动器中点“卸载服务”。访问地址仍为 `https://localhost:3100`。
 
 **NAS / Docker**
 
@@ -194,8 +187,22 @@ D:\媒体库\
       unit01.wav
 ```
 
-支持格式：PDF、EPUB/MOBI/AZW3、MP3/WAV/OGG/M4A/FLAC/AAC、MP4/WEBM/OGV/MOV/MKV/AVI、JPG/JPEG/PNG/GIF/WEBP、TXT/MD。
-EPUB 等电子书和浏览器不支持的音视频格式会走下载。所有接口需要登录；路径会规范化并校验，拒绝 `..`、绝对路径、符号链接越界和危险扩展名。
+### 支持的格式（上传与媒体浏览一致）
+
+| 类别 | 格式 |
+|---|---|
+| 电子书 | PDF、EPUB、MOBI、AZW、AZW3、PRC、DJVU/DJV、CHM、CBZ、CBR、RTF，以及国产私有格式 CAJ、NH、KDH、TEB、EBX、WDL、PDG |
+| 文档 | DOC、DOCX、PPT、PPTX、XLS、XLSX、TXT、MD、CSV |
+| 音频 | MP3、WAV、OGG、M4A、FLAC、AAC |
+| 视频 | MP4、WEBM、OGV、MOV、MKV、AVI |
+| 图片 | JPG、JPEG、PNG、GIF、BMP、WEBP |
+| 压缩包 | ZIP、RAR、7Z |
+
+说明：
+- 上传与媒体浏览采用同一份格式白名单（HTML/HTM 除外——出于安全仅允许作为既有文件下载，不允许上传）。
+- 电子书及浏览器不支持的音视频格式会以下载方式打开；图片、PDF、常见音视频可在浏览器内预览。
+- 上传会做扩展名 + 客户端 MIME + 文件魔数三重校验；可执行文件（PE/ELF）、脚本（ASP/PHP/JSP/JS 等）及 HTML/HTM 一律拒绝，伪装成电子书的可执行文件也会被魔数拦截。
+- 所有接口需要登录；路径会规范化并校验，拒绝 `..`、绝对路径、符号链接越界和危险扩展名。
 
 ### 目录搜索
 
@@ -245,7 +252,30 @@ OPDS/WebDAV 的 HTTP Basic 凭据就是数据库账号，不是新增的独立�
 | ANY | `/webdav`、`/webdav/books/` | WebDAV 只读目录；PROPFIND/GET/HEAD/OPTIONS |
 | GET | `/api/media/file?path=books/a.pdf` | 打开/流式播放媒体文件 |
 | GET | `/api/media/file?path=books/a.pdf&download=true` | 强制下载媒体文件 |
-| GET | `/api/codes/:category` | 代码表 |
+| GET | `/api/codes/:category` | 代码表项（filetype/subject/grade/shelf 等） |
+| GET | `/api/categories` | 分类组列表 |
+| POST | `/api/categories` | 新增分类组 |
+| PUT | `/api/categories/:id` | 重命名分类组（shelf 组改名会同步迁移图书） |
+| DELETE | `/api/categories/:id` | 删除分类组 |
+| POST | `/api/categories/:id/items` | 新增分类项 |
+| PUT | `/api/categories/items/:item_id` | 修改分类项（shelf 项改名会同步迁移图书） |
+| DELETE | `/api/categories/items/:item_id` | 删除分类项（其下图书归入“未分类”） |
+
+### 分类与图书上传
+
+统一前端的上传表单中，资源类型 / 学科 / 年级 / **书架分类**均为下拉选择，选项来自代码表，
+在页面「分类管理」中可增删改（需 `resource.edit` 权限）。常见学科、年级、资源类型由迁移
+`004_common_categories.sql` 自动初始化。
+
+上传时选择书架分类后：
+
+1. 文件仍按 UUID 安全落盘到 `uploads/` 隔离目录；
+2. 同时同步一份到 `elib/elibrary/<书架分类>/<原文件名>`，电子阅览室该分类下可直接浏览；
+3. `resource_book_meta` 写入 `shelf` / `file_ext` / `elib_file`，供检索与详情展示。
+
+「资源与图书管理」表格支持编辑（名称、作者、类型、学科、年级、书架分类、ISBN、出版社、
+页数、价格、简介）与删除。切换书架分类会同步移动 `elibrary` 中的副本，删除资源会一并移除副本；
+分类项改名/删除同样会同步维护图书归属，被删分类下的图书归入「未分类」。
 
 ## 安全改进（对比原系统）
 
@@ -321,12 +351,14 @@ python tools/migrate_mdf.py --mdf "D:\新建文件夹\资源库\DataBase\cscedc_
 - `migrations/003_drop_elib_compat.sql`：删除 002 中的 4 个兼容视图与 4 个 `INSTEAD OF` 触发器。
   `elib.rs` 的所有 SQL 直查 `resources` / `resource_book_meta` / `code_items` / `placards` / `users`，
   不存在第二套数据语义；
+- `migrations/004_common_categories.sql`：初始化学科（15 项）、年级（12 项）、资源类型（补充 5 项），
+  并给 `resource_book_meta` 增加 `elib_file` 字段用于书架副本同步；
 - 账号统一到 `users` 表 + Argon2，管理员判定使用 `user.manage` 权限码。
 
 ### 启动顺序
 
 ```powershell
-# 1. 创建管理员（自动完成 001+002+003 迁移）
+# 1. 创建管理员（自动完成 001+002+003+004 迁移）
 .\seed_admin.exe admin "YourStrongPassword"
 
 # 2. 启动唯一服务

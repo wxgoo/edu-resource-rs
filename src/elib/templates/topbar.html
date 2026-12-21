@@ -1,0 +1,40 @@
+<style>
+.uni-top { background: #1f4e79; color: #fff; padding: 16px 24px; position: relative; }
+.uni-bar { display: flex; align-items: center; justify-content: center; max-width: 1100px; margin: 0 auto; }
+.uni-side { flex: 1; display: flex; align-items: center; min-width: 0; }
+.uni-side.left { justify-content: flex-end; }
+.uni-side.right { justify-content: flex-start; }
+.uni-sep { width: 1px; height: 26px; background: rgba(255,255,255,.45); margin: 0 28px; flex: none; }
+.uni-brand, .uni-room { display: inline-flex; align-items: center; gap: 8px; font-size: 18px; white-space: nowrap; color: #fff; text-decoration: none; }
+.uni-brand { color: #fff; }
+.uni-icon { font-size: 22px; line-height: 1; }
+.uni-room { color: #dce9f5; }
+.uni-room:hover { color: #fff; text-decoration: underline; }
+.uni-user { position: absolute; right: 24px; top: 50%; transform: translateY(-50%); font-size: 13px; color: #dce9f5; }
+.uni-user b { color: #fff; }
+.uni-user a { color: #fff; text-decoration: none; margin-left: 12px; }
+.uni-user a:hover { text-decoration: underline; }
+</style>
+<div class="uni-top">
+  <div class="uni-bar">
+    <div class="uni-side left"><a class="uni-brand" href="/manage"><span class="uni-icon">🎬</span>资源管理系统</a></div>
+    <div class="uni-sep"></div>
+    <div class="uni-side right"><a class="uni-room" href="/elib/"><span class="uni-icon">📚</span>阅览室</a></div>
+  </div>
+  <div class="uni-user" id="uniUser"></div>
+</div>
+<script>
+(function () {
+  var box = document.getElementById('uniUser');
+  if (!box) return;
+  fetch('/api/auth/me').then(function (r) { return r.ok ? r.json() : Promise.reject(); })
+    .then(function (resp) {
+      var u = (resp && resp.data) || {};
+      var html = '当前用户: <b></b>'.replace('<b></b>', '<b>' + (u.username || '') + '</b>');
+      if (u.is_admin) html += ' (管理员)';
+      html += ' <a href="/elib/logout">退出</a>';
+      box.innerHTML = html;
+    })
+    .catch(function () { box.innerHTML = '<a href="/elib/login">登录</a>'; });
+})();
+</script>

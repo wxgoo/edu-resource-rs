@@ -7,6 +7,7 @@ use crate::auth::{
     hash_password, has_permission, make_logout_cookie, make_session_cookie, verify_password,
     with_session_cookie, AppState, CurrentUser,
 };
+use crate::category_admin::{remove_shelf_file, sync_upload_to_shelf};
 use crate::models::*;
 use crate::upload::{download_headers, UploadConfig, Validated};
 
@@ -65,8 +66,21 @@ pub async fn logout() -> HeaderMap {
     with_session_cookie(HeaderMap::new(), make_logout_cookie())
 }
 
-pub async fn me(CurrentUser(user): CurrentUser) -> Json<ApiResponse<User>> {
-    Json(ApiResponse::success(user))
+pub async fn me(
+    State(state): State<Arc<AppState>>,
+    CurrentUser(user): CurrentUser,
+) -> Json<ApiResponse<serde_json::Value>> {
+    let is_admin = has_permission(&state.pool, user.id, "user.manage")
+        .await
+        .unwrap_or(false);
+    let data = serde_json::json!({
+        "id": user.id,
+        "username": user.username,
+        "truename": user.truename,
+        "must_change_password": user.must_change_pwd,
+        "is_admin": is_admin,
+    });
+    Json(ApiResponse::success(data))
 }
 
 pub async fn change_password(
@@ -99,7 +113,8 @@ pub async fn change_password(
 ///
 /// 表单字段：
 /// - `file`：文件（必需）
-/// - `name` / `sn` / `res_type` / `subject` / `grade` / `description`：资源元数据（可选）
+/// - `name` / `sn` / `res_type` / `subject` / `grade` / `description` / `author`：资源元数据（可选）
+/// - `shelf`：书架分类名（可选，必须存在于 code_items(shelf)）；选中后同步一份到 elibrary 对应目录
 ///
 /// 安全流程见 upload 模块：危险扩展名 → 白名单 → 魔数 → 文本扫描 → UUID 重命名 → 隔离存储 → 病毒扫描。
 pub async fn upload_file(
@@ -149,6 +164,23 @@ pub async fn upload_file(
         return Err(err(StatusCode::BAD_REQUEST, "文件名不能为空"));
     }
 
+    // 书架分类必须来自代码表，拒绝任意字符串，避免写出不可控目录。
+    let shelf = fields.get("shelf").map(|s| s.trim().to_string()).unwrap_or_default();
+    if !shelf.is_empty() {
+        let valid: bool = sqlx::query_scalar(
+            "SELECT EXISTS(SELECT 1 FROM code_items ci \
+             JOIN code_categories cc ON cc.id = ci.category_id \
+             WHERE cc.code = 'shelf' AND ci.name = ?)",
+        )
+        .bind(&shelf)
+        .fetch_one(&state.pool)
+        .await
+        .map_err(|e| err(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+        if !valid {
+            return Err(err(StatusCode::BAD_REQUEST, "书架分类不存在，请先在分类管理中添加"));
+        }
+    }
+
     let validated = Validated::check(&original_name, &claimed_mime, &bytes)
         .map_err(|e| err(e.status, e.message))?;
 
@@ -176,8 +208,8 @@ pub async fn upload_file(
     let result = sqlx::query(
         r#"
         INSERT INTO resources
-          (sn, name, res_type, file_path, file_size, subject, grade, description, owner_id)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+          (sn, name, res_type, file_path, file_size, subject, grade, author, description, owner_id)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         "#,
     )
     .bind(sn)
@@ -187,6 +219,7 @@ pub async fn upload_file(
     .bind(file_size)
     .bind(fields.get("subject").cloned().unwrap_or_default())
     .bind(fields.get("grade").cloned().unwrap_or_default())
+    .bind(fields.get("author").cloned().unwrap_or_default())
     .bind(fields.get("description").cloned().unwrap_or_default())
     .bind(user.id)
     .execute(&state.pool)
@@ -194,12 +227,35 @@ pub async fn upload_file(
     .map_err(|e| err(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
 
     let id = result.last_insert_rowid();
+
+    // 图书扩展元数据 + 书架目录同步。失败不回滚上传，只记录告警。
+    let file_ext = std::path::Path::new(&original_name)
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    let elib_file = sync_upload_to_shelf(&state, &shelf, &stored.stored_name, &original_name).await;
+    let _ = sqlx::query(
+        "INSERT INTO resource_book_meta(resource_id, shelf, file_ext, elib_file) \
+         VALUES (?, ?, ?, ?) \
+         ON CONFLICT(resource_id) DO UPDATE SET shelf = excluded.shelf, \
+         file_ext = excluded.file_ext, elib_file = excluded.elib_file",
+    )
+    .bind(id)
+    .bind(&shelf)
+    .bind(&file_ext)
+    .bind(&elib_file)
+    .execute(&state.pool)
+    .await;
+
     let data = serde_json::json!({
         "id": id,
         "stored_name": stored.stored_name,
         "original_name": owner_name,
         "size": file_size,
         "scanner": state.scanner.name(),
+        "shelf": shelf,
+        "elib_file": elib_file,
     });
     Ok(Json(ApiResponse::success(data)))
 }
@@ -210,7 +266,7 @@ pub async fn list_resources(
     State(state): State<Arc<AppState>>,
     _current: CurrentUser,
     Query(q): Query<ResourceQuery>,
-) -> AppResult<Vec<Resource>> {
+) -> AppResult<Vec<ResourceView>> {
     let page = q.page.unwrap_or(1).max(1);
     let per_page = q.per_page.unwrap_or(20).clamp(1, 100);
     let offset = (page - 1) * per_page;
@@ -221,15 +277,28 @@ pub async fn list_resources(
     let subject = q.subject.unwrap_or_default();
     let grade = q.grade.unwrap_or_default();
 
-    let rows = sqlx::query_as::<_, Resource>(
+    let rows = sqlx::query_as::<_, ResourceView>(
         r#"
-        SELECT * FROM resources
-        WHERE is_deleted = 0
-          AND (? = '' OR name LIKE '%' || ? || '%' OR keyword LIKE '%' || ? || '%')
-          AND (? = '' OR res_type = ?)
-          AND (? = '' OR subject = ?)
-          AND (? = '' OR grade = ?)
-        ORDER BY updated_at DESC
+        SELECT r.id, r.sn, r.name, r.res_type, r.file_path, r.file_size,
+               r.subject, r.grade, r.edutype, r.knowledge_tag, r.keyword, r.author,
+               r.description, r.download_count, r.is_checked, r.is_deleted, r.owner_id,
+               r.created_at, r.updated_at,
+               COALESCE(m.shelf, '')      AS shelf,
+               COALESCE(m.isbn, '')       AS isbn,
+               COALESCE(m.publisher, '')  AS publisher,
+               COALESCE(m.pages, 0)       AS pages,
+               COALESCE(m.price, 0)       AS price,
+               COALESCE(m.introduce, '')  AS introduce,
+               COALESCE(m.file_ext, '')   AS file_ext,
+               COALESCE(m.elib_file, '')  AS elib_file
+        FROM resources r
+        LEFT JOIN resource_book_meta m ON m.resource_id = r.id
+        WHERE r.is_deleted = 0
+          AND (? = '' OR r.name LIKE '%' || ? || '%' OR r.keyword LIKE '%' || ? || '%')
+          AND (? = '' OR r.res_type = ?)
+          AND (? = '' OR r.subject = ?)
+          AND (? = '' OR r.grade = ?)
+        ORDER BY r.updated_at DESC
         LIMIT ? OFFSET ?
         "#,
     )
@@ -255,13 +324,31 @@ pub async fn get_resource(
     State(state): State<Arc<AppState>>,
     _current: CurrentUser,
     Path(id): Path<i64>,
-) -> AppResult<Resource> {
-    let row = sqlx::query_as::<_, Resource>("SELECT * FROM resources WHERE id = ? AND is_deleted = 0")
-        .bind(id)
-        .fetch_optional(&state.pool)
-        .await
-        .map_err(|e| err(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
-        .ok_or_else(|| err(StatusCode::NOT_FOUND, "资源不存在"))?;
+) -> AppResult<ResourceView> {
+    let row = sqlx::query_as::<_, ResourceView>(
+        r#"
+        SELECT r.id, r.sn, r.name, r.res_type, r.file_path, r.file_size,
+               r.subject, r.grade, r.edutype, r.knowledge_tag, r.keyword, r.author,
+               r.description, r.download_count, r.is_checked, r.is_deleted, r.owner_id,
+               r.created_at, r.updated_at,
+               COALESCE(m.shelf, '')      AS shelf,
+               COALESCE(m.isbn, '')       AS isbn,
+               COALESCE(m.publisher, '')  AS publisher,
+               COALESCE(m.pages, 0)       AS pages,
+               COALESCE(m.price, 0)       AS price,
+               COALESCE(m.introduce, '')  AS introduce,
+               COALESCE(m.file_ext, '')   AS file_ext,
+               COALESCE(m.elib_file, '')  AS elib_file
+        FROM resources r
+        LEFT JOIN resource_book_meta m ON m.resource_id = r.id
+        WHERE r.id = ? AND r.is_deleted = 0
+        "#,
+    )
+    .bind(id)
+    .fetch_optional(&state.pool)
+    .await
+    .map_err(|e| err(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
+    .ok_or_else(|| err(StatusCode::NOT_FOUND, "资源不存在"))?;
 
     Ok(Json(ApiResponse::success(row)))
 }
@@ -330,6 +417,7 @@ pub async fn update_resource(
           res_type    = COALESCE(?, res_type),
           subject     = COALESCE(?, subject),
           grade       = COALESCE(?, grade),
+          author      = COALESCE(?, author),
           description = COALESCE(?, description),
           is_checked  = COALESCE(?, is_checked),
           updated_at  = datetime('now')
@@ -340,12 +428,75 @@ pub async fn update_resource(
     .bind(payload.res_type)
     .bind(payload.subject)
     .bind(payload.grade)
+    .bind(payload.author)
     .bind(payload.description)
     .bind(payload.is_checked)
     .bind(id)
     .execute(&state.pool)
     .await
     .map_err(|e| err(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+
+    // 图书扩展元数据：字段为 None 时保持原值，Some("") 表示清空。
+    let old: Option<(String, String, String, String, i64, f64, String, String)> = sqlx::query_as(
+        "SELECT shelf, isbn, publisher, introduce, pages, price, file_ext, elib_file \
+         FROM resource_book_meta WHERE resource_id = ?",
+    )
+    .bind(id)
+    .fetch_optional(&state.pool)
+    .await
+    .map_err(|e| err(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    let (old_shelf, old_isbn, old_publisher, old_introduce, old_pages, old_price, old_ext, elib_file) =
+        old.unwrap_or_default();
+    let new_shelf = payload.shelf.clone().unwrap_or_else(|| old_shelf.clone());
+    let new_isbn = payload.isbn.unwrap_or(old_isbn);
+    let new_publisher = payload.publisher.unwrap_or(old_publisher);
+    let new_introduce = payload.introduce.unwrap_or(old_introduce);
+    let new_pages = payload.pages.unwrap_or(old_pages);
+    let new_price = payload.price.unwrap_or(old_price);
+    if !new_shelf.is_empty() {
+        let valid: bool = sqlx::query_scalar(
+            "SELECT EXISTS(SELECT 1 FROM code_items ci \
+             JOIN code_categories cc ON cc.id = ci.category_id \
+             WHERE cc.code = 'shelf' AND ci.name = ?)",
+        )
+        .bind(&new_shelf)
+        .fetch_one(&state.pool)
+        .await
+        .map_err(|e| err(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+        if !valid {
+            return Err(err(StatusCode::BAD_REQUEST, "书架分类不存在"));
+        }
+    }
+    let _ = sqlx::query(
+        r#"
+        INSERT INTO resource_book_meta
+          (resource_id, shelf, isbn, publisher, pages, price, introduce, file_ext, elib_file)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(resource_id) DO UPDATE SET
+          shelf     = excluded.shelf,
+          isbn      = excluded.isbn,
+          publisher = excluded.publisher,
+          pages     = excluded.pages,
+          price     = excluded.price,
+          introduce = excluded.introduce,
+          file_ext  = excluded.file_ext,
+          elib_file = excluded.elib_file
+        "#,
+    )
+    .bind(id)
+    .bind(&new_shelf)
+    .bind(&new_isbn)
+    .bind(&new_publisher)
+    .bind(new_pages)
+    .bind(new_price)
+    .bind(&new_introduce)
+    .bind(&old_ext)
+    .bind(&elib_file)
+    .execute(&state.pool)
+    .await;
+    if old_shelf != new_shelf {
+        crate::category_admin::move_shelf_file(&state, &old_shelf, &new_shelf, &elib_file).await;
+    }
 
     Ok(Json(ApiResponse::success(())))
 }
@@ -360,6 +511,18 @@ pub async fn delete_resource(
         .map_err(|e| err(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
     {
         return Err(err(StatusCode::FORBIDDEN, "没有删除权限"));
+    }
+
+    let meta: Option<(String, String)> = sqlx::query_as(
+        "SELECT shelf, elib_file FROM resource_book_meta WHERE resource_id = ?",
+    )
+    .bind(id)
+    .fetch_optional(&state.pool)
+    .await
+    .ok()
+    .flatten();
+    if let Some((shelf, elib_file)) = meta {
+        remove_shelf_file(&state, &shelf, &elib_file).await;
     }
 
     sqlx::query("UPDATE resources SET is_deleted = 1, updated_at = datetime('now') WHERE id = ?")

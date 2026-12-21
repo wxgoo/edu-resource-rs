@@ -1,6 +1,6 @@
 <h2>📚 书架分类</h2>
 {% for cat in cats %}
-<a href="/elib/read/list?elib={{ cat.1 }}" title="进入 {{ cat.1 }}">{{ cat.1 }}</a>
+<a href="/elib/read/list?elib={{ cat.1 }}" title="进入 {{ cat.1 }}"{% if current and current == cat.1 %} class="active"{% endif %}>{{ cat.1 }}</a>
 {% endfor %}
 <div class="sec" style="margin-top:16px;">
   <h2>🛠️ 快捷</h2>

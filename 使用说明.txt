@@ -9,7 +9,7 @@ edu-launcher.exe      ★ 图形启动管理器（推荐入口，双击即用，
 edu-resource-rs.exe   唯一主程序（内置 HTTPS）
                       已包含：统一前端、电子阅览室老界面 /elib、API、OPDS、WebDAV
 seed_admin.exe        初始管理员创建工具
-migrations/           数据库初始化脚本（001 建表 / 002 扩展 / 003 移除兼容视图）
+migrations/           数据库初始化脚本（001 建表 / 002 扩展 / 003 移除兼容视图 / 004 常见分类）
 static/               统一前端页面
 data/                 运行时自动创建 SQLite 数据库
 data/tls/             首次 HTTPS 启动后保存自签名证书和私钥
@@ -34,17 +34,18 @@ elib/download/tools/  9 种阅读器安装包
   - “卸载服务”“打开网页”同样是按钮操作。
   安装/卸载服务需在窗口图标上右键“以管理员身份运行”本程序。
 
-命令行方式（等价于图形窗口的按钮，保留给脚本/自动化）：
-Windows 服务：以管理员身份打开 PowerShell，进入本目录，先执行
-  .\seed_admin.exe admin "你的强密码"
-再执行
-  .\install-service.ps1
-服务名 EduResourceRs，开机自启，不再出现 cmd 窗口。脚本会把 SESSION_KEY 与
+Windows 服务：右键 edu-launcher.exe → “以管理员身份运行”，点“安装为服务”。
+服务名 EduResourceRs，开机自启，不再出现 cmd 窗口。启动器会把 SESSION_KEY 与
 数据库/媒体/电子阅览室/上传/证书/静态页面路径写成绝对路径写入服务环境。
-卸载执行 .\uninstall-service.ps1。
+卸载同样在管理员启动器中点“卸载服务”。
 
-图形启动器把上述脚本的能力全部内置，start.bat / start.ps1 / install-service.ps1 /
-uninstall-service.ps1 仅作为兼容保留，新部署无需使用。
+升级主程序（服务正在运行时）：新版主程序会先落地为 edu-resource-rs.exe.new。
+右键 edu-launcher.exe →“以管理员身份运行”，点“卸载服务”（会停止服务并自动用
+exe.new 替换主程序），再点“安装为服务”即完成热升级；若只是普通运行，点“启动服务”
+也会自动替换。数据文件不会删除。
+
+四个旧脚本 start.bat / start.ps1 / install-service.ps1 / uninstall-service.ps1
+已删除，能力全部内置到 edu-launcher.exe，无需再使用。
 
 NAS / Docker：把 Dockerfile、docker-compose.yml、.env.example 及 src/、static/、
 migrations/、Cargo.toml、Cargo.lock 放到同一目录，复制 .env.example 为 .env 并
@@ -61,12 +62,11 @@ migrations/、Cargo.toml、Cargo.lock 放到同一目录，复制 .env.example �
    按需修改后点“保存配置”，再填好用户名/密码点“创建管理员”，最后点“启动服务”。
    全程无命令行、无 cmd 黑框；配置保存在 data\launcher.json，下次自动读取。
 
-   命令行等价方式：双击 start.bat，或在 PowerShell 执行 .\start.ps1。
-   脚本会自动在 data\session.key 生成并保存 SESSION_KEY，后续复用，无需手动设置；
-   媒体目录和电子阅览室根目录默认指向包内 media 与 elib，可用 MEDIA_DIR / ELIB_ROOT 覆盖。
-   首次使用仍需先按下面步骤 3 创建管理员。
+   启动器会自动在 data\session.key 生成并保存 SESSION_KEY，后续复用，无需手动设置；
+   媒体目录和电子阅览室根目录默认指向包内 media 与 elib，可在窗口中修改。
+   首次使用仍需先在窗口中点“创建管理员”（等价于下面步骤 3）。
 
-2. 设置会话密钥（手动方式；使用一键脚本可跳过）：
+2. 设置会话密钥（手动方式；使用启动器可跳过）：
 
    $bytes = New-Object byte[] 64
    [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
@@ -85,10 +85,14 @@ migrations/、Cargo.toml、Cargo.lock 放到同一目录，复制 .env.example �
 
 5. 浏览器访问（注意是 HTTPS，不是 HTTP）：
 
-   https://localhost:3100            统一前端（登录、资源、上传、媒体浏览器）
+   https://localhost:3100            统一前端（登录、资源、上传、媒体浏览器、分类管理）
    https://localhost:3100/elib       电子阅览室老界面（书架、检索、公告、管理）
 
    一次登录即可访问全部页面，使用同一套 edu_session 签名 Cookie。
+
+   上传图书时在“书架分类”下拉中选择已有分类，文件会同步到 elib/elibrary/<分类>/，
+   可直接去电子阅览室对应书架浏览。资源类型/学科/年级/书架分类均可在“分类管理”
+   中增删改；资源与图书在“资源与图书管理”表格中可编辑、删除。
 
 三、HTTPS 说明（默认已启用）
 ---------------------------
@@ -170,23 +174,38 @@ TLS_HOST         自签名证书附加主机名或 IP，默认 localhost
 用户组与权限码鉴权
 资源列表、搜索、分页
 资源创建、编辑、软删除、下载计数
-安全文件上传（扩展名/MIME/文件头校验、UUID 重命名、隔离存储）
+资源与图书管理（书架分类、ISBN、作者、出版社、页数、价格、简介的编辑与删除）
+分类管理（资源类型/学科/年级/书架分类的增删改，改名与删除同步维护图书归属）
+安全文件上传（扩展名/MIME/文件头校验、UUID 重命名、隔离存储、可选书架分类同步）
 受控文件下载（强制附件下载、防路径穿越）
 只读媒体浏览器（目录浏览、递归搜索、PDF 打开、音频/视频播放、电子书下载、Range 流式传输）
 OPDS 1.2（目录 feed、搜索、文件获取、Basic 认证）
 WebDAV 只读（OPTIONS、PROPFIND、GET/HEAD、Range）
 内置 HTTPS（默认启用、自签名证书持久化、正式 PEM 证书加载）
 用户列表与创建、代码表查询、健康检查接口
-电子阅览室老界面（书架浏览、图书检索、详情、公告、用户/公告管理、阅读器下载）
+电子阅览室老界面（左侧书架分类树、图书检索、详情、公告、用户/公告管理）
+图书打开方式：进入书架分类后左侧常驻分类树，点击图书在页面内阅读——
+  PDF/图片/TXT/MD/CSV/常见音视频直接用内嵌浏览器打开；EPUB 用内置 epub.js 阅读器（支持翻页）；
+  DOC/DOCX/CAJ/PDG/WDL/CHM/MOBI 等浏览器无法内嵌的专用格式，显示提示并提供下载按钮，下载后用对应阅读器打开。
 
 九、注意事项
 ------------
-1. 首次启动会自动创建 data/edu.db 并执行 001+002+003 迁移，无需安装数据库。
+1. 首次启动会自动创建 data/edu.db 并执行 001+002+003+004 迁移，无需安装数据库；
+   老数据库升级时会自动补齐学科、年级、资源类型常见分类。
 2. 请勿把 uploads 目录配成 Web 静态目录。
 3. 启用 HTTPS 后，所有网页、OPDS、WebDAV 地址都必须使用 https://。
 4. 当前版本是核心功能版；题库考试、统计分析、资源审核流程尚未实现。
 5. 本包未配置 ClamAV；如未设置 CLAMAV_HOST，上传使用基础安全检查。
-6. 媒体支持 PDF、EPUB/MOBI/AZW3、MP3/WAV/OGG/M4A/FLAC/AAC、MP4/WEBM/OGV/MOV/MKV/AVI、JPG/JPEG/PNG/GIF/WEBP、TXT/MD，以及 elib 全部 24 种老格式（含 HTML/HTM，只下载、不预览）。HTML/HTM 强制以 octet-stream 附件下载，并带 nosniff 与 CSP sandbox 头，不会在网站内执行脚本。
+6. 支持的格式（上传与媒体浏览一致）：
+   · 电子书：PDF、EPUB、MOBI、AZW、AZW3、PRC、DJVU/DJV、CHM、CBZ、CBR、RTF，以及国产私有格式 CAJ、NH、KDH、TEB、EBX、WDL、PDG；
+   · 文档：DOC、DOCX、PPT、PPTX、XLS、XLSX、TXT、MD、CSV；
+   · 音频：MP3、WAV、OGG、M4A、FLAC、AAC；
+   · 视频：MP4、WEBM、OGV、MOV、MKV、AVI；
+   · 图片：JPG、JPEG、PNG、GIF、BMP、WEBP；
+   · 压缩包：ZIP、RAR、7Z。
+   电子书及浏览器不支持的音视频以下载方式打开，图片/PDF/常见音视频可在浏览器内预览。
+   上传做扩展名+MIME+文件魔数三重校验，可执行文件(PE/ELF)、脚本及 HTML/HTM 一律拒绝（伪装成电子书的可执行文件也会被拦截）。
+   elib 电子阅览室里已存在的 HTML/HTM 老文件强制以 octet-stream 附件下载，带 nosniff 与 CSP sandbox 头，不会在网站内执行脚本（但不接受新上传）。
 7. 所有媒体接口与 /elib 静态目录均需认证；危险扩展名、路径穿越和符号链接越界会被拒绝。
 8. 若 ELIB_ROOT 指向包外目录，请确保其下存在 elibrary/、images/、css/、download/tools/、templates/ 五个子目录。
 9. 老界面模板在 elib/templates 目录，运行时加载；改 HTML 后最多 30 秒自动生效（TEMPLATE_RELOAD_SECS 可调整），不需重编译或重启。目录缺失时自动用程序内嵌模板。

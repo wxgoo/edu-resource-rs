@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>{{ title }} - 在阅读器中打开</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: "Microsoft YaHei", sans-serif; background: #eef1f6; color: #333; }
+  .wrap { display: flex; height: calc(100vh - 64px); }
+  .side { width: 220px; background: #fff; border-right: 1px solid #e4e6eb; overflow-y: auto; flex: none; }
+  .side h2 { font-size: 14px; padding: 14px 18px 8px; color: #888; font-weight: 500; letter-spacing: 1px; }
+  .side a { display: block; padding: 9px 18px; color: #333; text-decoration: none; font-size: 14px; border-left: 3px solid transparent; }
+  .side a:hover { background: #f0f4ff; border-left-color: #2a5298; color: #1e3c72; }
+  .side a.active { background: #f0f4ff; border-left-color: #2a5298; color: #1e3c72; font-weight: 600; }
+  .side .sec { margin-top: 8px; }
+  .stage { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  .toolbar { background: #fff; border-bottom: 1px solid #e4e6eb; padding: 9px 18px; display: flex; align-items: center; gap: 12px; flex: none; }
+  .toolbar .name { font-size: 15px; font-weight: 600; color: #1e3c72; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .toolbar a.btn, .toolbar button.btn { display: inline-block; padding: 6px 14px; font-size: 13px; border: 1px solid #c9d4e3; background: #f7f9fc; color: #1e3c72; border-radius: 6px; text-decoration: none; cursor: pointer; }
+  .toolbar a.btn:hover, .toolbar button.btn:hover { background: #eaf1fb; }
+  .viewer { flex: 1; position: relative; background: #f7f8fa; overflow: hidden; }
+  .viewer iframe { width: 100%; height: 100%; border: 0; display: block; }
+  /* EPUB */
+  #epub-view { width: 100%; height: 100%; }
+  #epub-view iframe { width: 100%; height: 100%; border: 0; }
+  .epub-nav { display: flex; align-items: center; gap: 10px; }
+  .epub-nav button { padding: 6px 12px; font-size: 13px; border: 1px solid #c9d4e3; background: #f7f9fc; color: #1e3c72; border-radius: 6px; cursor: pointer; }
+  .epub-nav button:hover { background: #eaf1fb; }
+  .loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #888; font-size: 14px; }
+  /* 专用格式提示 */
+  .fallback { max-width: 640px; margin: 48px auto; background: #fff; border-radius: 14px; padding: 36px 40px; text-align: center; box-shadow: 0 2px 12px rgba(0,0,0,.06); }
+  .fallback .icon { font-size: 56px; margin-bottom: 14px; }
+  .fallback h2 { color: #1e3c72; margin-bottom: 10px; }
+  .fallback p { color: #666; line-height: 1.7; margin-bottom: 20px; font-size: 14px; }
+  .fallback .fmt { display: inline-block; background: #f0f4ff; color: #1e3c72; padding: 2px 10px; border-radius: 4px; font-weight: 700; }
+  .fallback .btn-dl { display: inline-block; padding: 11px 30px; background: #1e3c72; color: #fff; text-decoration: none; border-radius: 6px; font-size: 15px; }
+  .fallback .btn-dl:hover { background: #2a5298; }
+  .subnav{background:#eef2f6;padding:8px 24px;font-size:13px}.subnav a{color:#1f4e79;text-decoration:none;margin-right:16px}
+</style>
+</head>
+<body>
+{% include "topbar.html" %}
+<div class="wrap">
+  <div class="side">
+    {% include "left.html" %}
+  </div>
+  <div class="stage">
+    <div class="toolbar">
+      <span class="name">📖 {{ title }}</span>
+      {% if mode == "epub" %}
+      <div class="epub-nav">
+        <button type="button" onclick="epubPrev()">← 上一页</button>
+        <button type="button" onclick="epubNext()">下一页 →</button>
+      </div>
+      {% endif %}
+      <a class="btn" href="{{ file_url }}" download>⬇️ 下载</a>
+      <button class="btn" type="button" onclick="toggleFull()">⛶ 全屏</button>
+      <a class="btn" href="/elib/read/list">返回书架</a>
+    </div>
+    <div class="viewer" id="viewer">
+      {% if mode == "iframe" %}
+      <iframe src="{{ file_url }}" title="{{ title }}"></iframe>
+      {% elif mode == "epub" %}
+      <div class="loading" id="epub-loading">正在打开电子书…</div>
+      <div id="epub-view"></div>
+      {% else %}
+      <div class="fallback">
+        <div class="icon">📦</div>
+        <h2>{{ title }}</h2>
+        <p>该图书为 <span class="fmt">{{ ext | upper }}</span> 专用格式，浏览器无法直接内嵌阅读。<br>请下载后使用对应的阅读器软件打开（如 CAJ/PDG 用超星阅读器、WDL 用 WDL 阅读器、DOC 用 Word/WPS）。</p>
+        <a class="btn-dl" href="{{ file_url }}" download>⬇️ 下载此图书</a>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+{% if mode == "epub" %}
+<script src="/elib/js/jszip.min.js"></script>
+<script src="/elib/js/epub.min.js"></script>
+<script>
+var book = null, rendition = null, epubTimer = null, displayed = false;
+var EPUB_URL = "{{ file_url | safe }}"; // 服务端已百分号编码，用 safe 避免 Tera 把 / 转义成 &#x2F;（JS 字符串不解码 HTML 实体）
+function showLoading(msg) { var l = document.getElementById('epub-loading'); if (l) { l.textContent = msg; l.style.display = 'flex'; } }
+function hideLoading() { var l = document.getElementById('epub-loading'); if (l) l.style.display = 'none'; }
+function epubFail(msg) {
+  if (displayed) return;
+  hideLoading();
+  var v = document.getElementById('epub-view');
+  if (v) v.innerHTML = '<div class="fallback" style="margin-top:40px"><div class="icon">📦</div><h2>在线阅读失败</h2>' +
+    '<p>' + (msg || '此 EPUB 无法在浏览器内打开') + '<br>请点击下方按钮下载后用阅读器（如 Calibre / 微信读书）打开。</p>' +
+    '<a class="btn-dl" href="' + EPUB_URL + '" download>⬇️ 下载此图书</a></div>';
+}
+try {
+  book = ePub(EPUB_URL);
+  rendition = book.renderTo("epub-view", { width: "100%", height: "100%", spread: "none" });
+  rendition.display().then(function () { displayed = true; if (epubTimer) clearTimeout(epubTimer); hideLoading(); })
+    .catch(function (e) { epubFail('打开失败：' + (e && e.message ? e.message : e)); });
+  // 兜底：10 秒仍未成功则提示下载，避免无限转圈
+  epubTimer = setTimeout(function () { if (!displayed) epubFail('打开超时，可能是文件较大或格式不兼容。'); }, 10000);
+} catch (e) { epubFail('打开失败：' + (e && e.message ? e.message : e)); }
+function epubNext() { if (rendition) rendition.next().catch(function(){}); }
+function epubPrev() { if (rendition) rendition.prev().catch(function(){}); }
+document.addEventListener('keydown', function (e) {
+  if (e.key === 'ArrowRight') epubNext();
+  if (e.key === 'ArrowLeft') epubPrev();
+});
+</script>
+{% endif %}
+<script>
+function toggleFull() {
+  var el = document.getElementById('viewer');
+  if (!document.fullscreenElement) { if (el.requestFullscreen) el.requestFullscreen(); }
+  else if (document.exitFullscreen) document.exitFullscreen();
+}
+</script>
+</body>
+</html>
