@@ -20,8 +20,8 @@ use windows_sys::Win32::Graphics::Gdi::{
 };
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::System::Registry::{
-    RegCloseKey, RegCreateKeyExW, RegDeleteValueW, RegSetValueExW, HKEY_LOCAL_MACHINE,
-    KEY_WRITE, REG_MULTI_SZ,
+    RegCloseKey, RegCreateKeyExW, RegDeleteTreeW, RegDeleteValueW, RegQueryValueExW,
+    RegSetValueExW, HKEY_LOCAL_MACHINE, KEY_WRITE, REG_MULTI_SZ,
 };
 use windows_sys::Win32::UI::Controls::{EM_REPLACESEL, EM_SETSEL};
 use windows_sys::Win32::UI::Shell::ShellExecuteW;
@@ -471,6 +471,64 @@ fn delete_service_environment() {
     }
 }
 
+/// 清理残留的服务注册表空壳键（无 ImagePath 时会让 create_service 失败）。
+fn clean_orphan_service_key() {
+    let subkey = to_wide(&format!(
+        "SYSTEM\\CurrentControlSet\\Services\\{}",
+        SERVICE_NAME
+    ));
+    unsafe {
+        let mut hkey = 0isize;
+        let rc = RegCreateKeyExW(
+            HKEY_LOCAL_MACHINE,
+            subkey.as_ptr(),
+            0,
+            ptr::null(),
+            0,
+            KEY_WRITE,
+            ptr::null(),
+            &mut hkey,
+            ptr::null_mut(),
+        );
+        if rc != 0 {
+            return;
+        }
+        let mut buf = [0u16; 1024];
+        let mut len = (buf.len() * 2) as u32;
+        let qrc = RegQueryValueExW(
+            hkey,
+            to_wide("ImagePath").as_ptr(),
+            ptr::null(),
+            ptr::null_mut(),
+            buf.as_mut_ptr() as *mut u8,
+            &mut len,
+        );
+        RegCloseKey(hkey);
+        if qrc != 0 {
+            // 无 ImagePath，说明只是写环境变量时留下的空壳键
+            RegDeleteTreeW(HKEY_LOCAL_MACHINE, subkey.as_ptr());
+        }
+    }
+}
+
+/// 安装后连续确认服务稳定运行，避免主程序启动即崩溃却提示成功。
+fn service_stable() -> bool {
+    let mut running = 0;
+    for _ in 0..12 {
+        std::thread::sleep(std::time::Duration::from_millis(500));
+        match run_hidden(&mut Command::new("sc.exe").args(["query", SERVICE_NAME])) {
+            Ok(out) if out.contains("RUNNING") => {
+                running += 1;
+                if running >= 4 {
+                    return true;
+                }
+            }
+            _ => return false,
+        }
+    }
+    false
+}
+
 fn on_command(id: i32) {
     let cfg = collect_config();
     match id {
@@ -567,12 +625,9 @@ fn on_command(id: i32) {
                 unsafe { message_box("保存失败", &e.to_string(), MB_ICONERROR) };
                 return;
             }
-            if let Err(e) = write_service_environment(&cfg) {
-                unsafe { message_box("写入环境失败", &e.to_string(), MB_ICONERROR) };
-                return;
-            }
-            // 重装前先停旧服务，释放 exe 占用，再用 .new 替换为主程序。
+            // 重装前先停旧服务、清理残留空壳键，释放 exe 占用，再用 .new 替换为主程序。
             let _ = run_hidden(&mut Command::new("sc.exe").args(["stop", SERVICE_NAME]));
+            clean_orphan_service_key();
             replace_exe_if_newer();
             let root = root_dir();
             let exe = root.join("edu-resource-rs.exe");
@@ -586,13 +641,24 @@ fn on_command(id: i32) {
                 }
             }
             if installed {
+                if let Err(e) = write_service_environment(&cfg) {
+                    unsafe { message_box("写入环境失败", &e.to_string(), MB_ICONERROR) };
+                    return;
+                }
                 let _ = run_hidden(&mut Command::new("sc.exe").args(["config", SERVICE_NAME, "start=", "auto"]));
                 match run_hidden(&mut Command::new("sc.exe").args(["start", SERVICE_NAME])) {
                     Ok(_) => {
-                        let _ = append_status(&format!(
-                            "服务 {} 已安装并启动（开机自启，无窗口）。\r\n访问 https://localhost:{}",
-                            SERVICE_NAME, cfg.port
-                        ));
+                        if service_stable() {
+                            let _ = append_status(&format!(
+                                "服务 {} 已安装并启动（开机自启，无窗口）。\r\n访问 https://localhost:{}",
+                                SERVICE_NAME, cfg.port
+                            ));
+                        } else {
+                            let _ = append_status(&format!(
+                                "服务 {} 启动后异常退出，请检查端口 {} 或迁移校验。",
+                                SERVICE_NAME, cfg.port
+                            ));
+                        }
                     }
                     Err(e) => {
                         let _ = append_status(&format!("服务已安装但启动失败：{}", e));
@@ -632,6 +698,7 @@ fn on_command(id: i32) {
                 }
             }
             delete_service_environment();
+            clean_orphan_service_key();
             let _ = append_status("服务已卸载，环境变量已清理。");
         }
         BTN_ADMIN => {

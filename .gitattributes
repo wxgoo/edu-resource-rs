@@ -1,0 +1,6 @@
+# sqlx::migrate! embeds migration SQL bytes at compile time; CRLF changes the checksum.
+# Keep migration files LF on every platform so existing databases never fail validation.
+*.sql text eol=lf
+
+# Shell / scripts
+*.sh text eol=lf
