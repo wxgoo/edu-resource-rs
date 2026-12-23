@@ -2,6 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>{{ title }} - 在阅读器中打开</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -14,18 +15,22 @@
   .side a.active { background: #f0f4ff; border-left-color: #2a5298; color: #1e3c72; font-weight: 600; }
   .side .sec { margin-top: 8px; }
   .stage { flex: 1; display: flex; flex-direction: column; min-width: 0; }
-  .toolbar { background: #fff; border-bottom: 1px solid #e4e6eb; padding: 9px 18px; display: flex; align-items: center; gap: 12px; flex: none; }
-  .toolbar .name { font-size: 15px; font-weight: 600; color: #1e3c72; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .toolbar { background: #fff; border-bottom: 1px solid #e4e6eb; padding: 9px 18px; display: flex; align-items: center; gap: 12px; flex: none; flex-wrap: wrap; }
+  .toolbar .name { font-size: 15px; font-weight: 600; color: #1e3c72; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 120px; }
   .toolbar a.btn, .toolbar button.btn { display: inline-block; padding: 6px 14px; font-size: 13px; border: 1px solid #c9d4e3; background: #f7f9fc; color: #1e3c72; border-radius: 6px; text-decoration: none; cursor: pointer; }
   .toolbar a.btn:hover, .toolbar button.btn:hover { background: #eaf1fb; }
   .viewer { flex: 1; position: relative; background: #f7f8fa; overflow: hidden; }
-  .viewer iframe { width: 100%; height: 100%; border: 0; display: block; }
-  /* EPUB */
-  #epub-view { width: 100%; height: 100%; }
-  #epub-view iframe { width: 100%; height: 100%; border: 0; }
-  .epub-nav { display: flex; align-items: center; gap: 10px; }
+  /* 仅作用于 iframe 阅读模式的直接子元素，避免影响 EPUB continuous 模式内部章节 iframe */
+  .viewer > iframe { width: 100%; height: 100%; border: 0; display: block; }
+  /* EPUB 连续滚动容器：由 epub.js 生成 .epub-container，章节 iframe 高度由 epub.js 自管理 */
+  #epub-view { width: 100%; height: 100%; overflow: hidden; }
+  #epub-view .epub-container { overflow-y: auto !important; overflow-x: hidden !important; }
+  #epub-view iframe { border: 0; display: block; }
+  .epub-nav { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .epub-nav button { padding: 6px 12px; font-size: 13px; border: 1px solid #c9d4e3; background: #f7f9fc; color: #1e3c72; border-radius: 6px; cursor: pointer; }
   .epub-nav button:hover { background: #eaf1fb; }
+  .epub-nav .jump { font-size: 13px; color: #555; display: inline-flex; align-items: center; gap: 5px; }
+  .epub-nav .jump input { width: 56px; padding: 5px 6px; border: 1px solid #c9d4e3; border-radius: 6px; text-align: center; font-size: 13px; color: #1e3c72; }
   .loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #888; font-size: 14px; }
   /* 专用格式提示 */
   .fallback { max-width: 640px; margin: 48px auto; background: #fff; border-radius: 14px; padding: 36px 40px; text-align: center; box-shadow: 0 2px 12px rgba(0,0,0,.06); }
@@ -36,6 +41,14 @@
   .fallback .btn-dl { display: inline-block; padding: 11px 30px; background: #1e3c72; color: #fff; text-decoration: none; border-radius: 6px; font-size: 15px; }
   .fallback .btn-dl:hover { background: #2a5298; }
   .subnav{background:#eef2f6;padding:8px 24px;font-size:13px}.subnav a{color:#1f4e79;text-decoration:none;margin-right:16px}
+  @media (max-width: 700px) {
+    .side { display: none; }
+    .wrap { height: calc(100vh - 56px); }
+    .toolbar { padding: 8px 10px; gap: 8px; }
+    .toolbar .name { flex: 1 1 100%; font-size: 14px; }
+    .toolbar a.btn, .toolbar button.btn { padding: 5px 10px; font-size: 12px; }
+    .epub-nav button { padding: 5px 9px; font-size: 12px; }
+  }
 </style>
 </head>
 <body>
@@ -49,8 +62,9 @@
       <span class="name">📖 {{ title }}</span>
       {% if mode == "epub" %}
       <div class="epub-nav">
-        <button type="button" onclick="epubPrev()">← 上一页</button>
-        <button type="button" onclick="epubNext()">下一页 →</button>
+        <button type="button" onclick="epubPrev()" title="上一页">← 上一页</button>
+        <span class="jump">第 <input type="number" id="epub-page-input" min="1" value="1" aria-label="页码"> / <span id="epub-page-total">-</span> 页 <button type="button" onclick="epubGotoPage()">跳转</button></span>
+        <button type="button" onclick="epubNext()" title="下一页">下一页 →</button>
       </div>
       {% endif %}
       <a class="btn" href="{{ file_url }}" download>⬇️ 下载</a>
@@ -80,6 +94,7 @@
 <script src="/elib/js/epub.min.js"></script>
 <script>
 var book = null, rendition = null, epubTimer = null, displayed = false;
+var scroller = null, pageTick = null;
 var EPUB_URL = "{{ file_url | safe }}"; // 服务端已百分号编码，用 safe 避免 Tera 把 / 转义成 &#x2F;（JS 字符串不解码 HTML 实体）
 function showLoading(msg) { var l = document.getElementById('epub-loading'); if (l) { l.textContent = msg; l.style.display = 'flex'; } }
 function hideLoading() { var l = document.getElementById('epub-loading'); if (l) l.style.display = 'none'; }
@@ -91,20 +106,104 @@ function epubFail(msg) {
     '<p>' + (msg || '此 EPUB 无法在浏览器内打开') + '<br>请点击下方按钮下载后用阅读器（如 Calibre / 微信读书）打开。</p>' +
     '<a class="btn-dl" href="' + EPUB_URL + '" download>⬇️ 下载此图书</a></div>';
 }
+// 以一屏为一页，滚轮滚动、页码跳转、左右轻点翻页共用同一滚动容器，行为完全一致
+function epubMetrics() {
+  if (!scroller) return { total: 1, current: 1 };
+  var h = scroller.clientHeight || 1;
+  var total = Math.max(1, Math.ceil(scroller.scrollHeight / h));
+  var current = Math.min(total, Math.max(1, Math.floor(scroller.scrollTop / h + 0.15) + 1));
+  return { total: total, current: current };
+}
+function epubSyncPage() {
+  var m = epubMetrics();
+  var tot = document.getElementById('epub-page-total');
+  if (tot) tot.textContent = String(m.total);
+  var inp = document.getElementById('epub-page-input');
+  if (inp) {
+    inp.max = String(m.total);
+    if (document.activeElement !== inp) inp.value = String(m.current);
+  }
+}
+function epubScrollPage(dir) {
+  if (!scroller) return;
+  var step = Math.max(120, (scroller.clientHeight || 600) * 0.9);
+  scroller.scrollBy({ top: dir * step, behavior: 'smooth' });
+}
+function epubNext() { epubScrollPage(1); }
+function epubPrev() { epubScrollPage(-1); }
+function epubGotoPage() {
+  if (!scroller) return;
+  var inp = document.getElementById('epub-page-input');
+  var p = parseInt(inp ? inp.value : '1', 10);
+  var m = epubMetrics();
+  if (!p || isNaN(p) || p < 1) p = 1;
+  if (p > m.total) p = m.total;
+  scroller.scrollTo({ top: (p - 1) * (scroller.clientHeight || 1), behavior: 'smooth' });
+  if (inp) inp.value = String(p);
+}
+// 手机 / 平板：轻点右侧翻下一页、左侧翻上一页；滑动滚动与选中文本不触发
+function epubTapAt(x, width) {
+  if (!width) return;
+  var ratio = x / width;
+  if (ratio <= 0.35) epubPrev();
+  else if (ratio >= 0.65) epubNext();
+}
+function epubBindTap(doc) {
+  if (!doc || !doc.addEventListener || doc.__epubTapBound) return;
+  doc.__epubTapBound = true;
+  var sx = 0, sy = 0, moved = false;
+  doc.addEventListener('touchstart', function (e) {
+    var t = e.touches && e.touches[0];
+    if (t) { sx = t.clientX; sy = t.clientY; moved = false; }
+  }, { passive: true });
+  doc.addEventListener('touchmove', function (e) {
+    var t = e.touches && e.touches[0];
+    if (t && (Math.abs(t.clientX - sx) > 10 || Math.abs(t.clientY - sy) > 10)) moved = true;
+  }, { passive: true });
+  doc.addEventListener('touchend', function (e) {
+    if (moved) return;
+    var t = e.changedTouches && e.changedTouches[0];
+    if (t) epubTapAt(t.clientX, doc.documentElement.clientWidth || (doc.defaultView && doc.defaultView.innerWidth));
+  }, { passive: true });
+  doc.addEventListener('click', function (e) {
+    if ('ontouchstart' in window) return; // 触屏由 touchend 处理，避免重复翻页
+    if (e.target && e.target.closest && e.target.closest('a')) return;
+    var w = doc.defaultView;
+    if (w && w.getSelection && String(w.getSelection()).trim()) return;
+    epubTapAt(e.clientX, doc.documentElement.clientWidth || (w && w.innerWidth));
+  });
+}
 try {
   book = ePub(EPUB_URL);
-  rendition = book.renderTo("epub-view", { width: "100%", height: "100%", spread: "none" });
-  rendition.display().then(function () { displayed = true; if (epubTimer) clearTimeout(epubTimer); hideLoading(); })
-    .catch(function (e) { epubFail('打开失败：' + (e && e.message ? e.message : e)); });
+  // continuous + scrolled：整本书在一个连续可滚动视图中，原生支持鼠标滚轮与触控滑动
+  rendition = book.renderTo('epub-view', {
+    width: '100%', height: '100%', spread: 'none',
+    manager: 'continuous', flow: 'scrolled'
+  });
+  rendition.hooks.content.register(function (contents) {
+    try { epubBindTap(contents.document); } catch (e) {}
+  });
+  rendition.display().then(function () {
+    displayed = true;
+    if (epubTimer) clearTimeout(epubTimer);
+    hideLoading();
+    scroller = document.querySelector('#epub-view .epub-container');
+    if (scroller) {
+      scroller.addEventListener('scroll', epubSyncPage, { passive: true });
+      epubSyncPage();
+      // 章节 iframe 随滚动加载会改变总高度，定期刷新总页数
+      pageTick = setInterval(epubSyncPage, 1000);
+    }
+  }).catch(function (e) { epubFail('打开失败：' + (e && e.message ? e.message : e)); });
   // 兜底：10 秒仍未成功则提示下载，避免无限转圈
   epubTimer = setTimeout(function () { if (!displayed) epubFail('打开超时，可能是文件较大或格式不兼容。'); }, 10000);
 } catch (e) { epubFail('打开失败：' + (e && e.message ? e.message : e)); }
-function epubNext() { if (rendition) rendition.next().catch(function(){}); }
-function epubPrev() { if (rendition) rendition.prev().catch(function(){}); }
 document.addEventListener('keydown', function (e) {
-  if (e.key === 'ArrowRight') epubNext();
-  if (e.key === 'ArrowLeft') epubPrev();
+  if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+  if (e.key === 'ArrowRight' || e.key === 'PageDown') epubNext();
+  if (e.key === 'ArrowLeft' || e.key === 'PageUp') epubPrev();
 });
+window.addEventListener('resize', epubSyncPage);
 </script>
 {% endif %}
 <script>

@@ -21,6 +21,7 @@ mime_guess = "2"
 percent-encoding = "2"
 base64 = "0.22"
 httpdate = "1"
+qrcode = { version = "0.14", default-features = false, features = ["svg"] }
 
 # 数据库（SQLite，零配置；如需连现有 SQL Server 可改用 sqlx mssql）
 sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "sqlite", "macros", "migrate", "chrono", "uuid"] }

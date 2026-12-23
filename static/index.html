@@ -53,6 +53,26 @@
   .field { display: flex; flex-direction: column; gap: 4px; }
   .field label { font-size: 12px; color: #666; }
   .field input, .field select { width: 100%; }
+  .header-actions { position: absolute; right: 24px; top: 50%; transform: translateY(-50%); display: flex; align-items: center; gap: 10px; }
+  .header-actions .header-logout { position: static; transform: none; }
+  /* 手机扫码弹窗 */
+  .qr-mask { position: fixed; inset: 0; background: rgba(15,32,54,.55); z-index: 9999; display: none; align-items: center; justify-content: center; padding: 16px; }
+  .qr-mask.show { display: flex; }
+  .qr-card { background: #fff; color: #333; border-radius: 16px; padding: 24px 28px 22px; width: 340px; max-width: 100%; text-align: center; box-shadow: 0 18px 48px rgba(0,0,0,.28); position: relative; }
+  .qr-card h3 { font-size: 17px; color: #1e3c72; margin: 0 0 6px; }
+  .qr-card .qr-sub { font-size: 12px; color: #888; margin-bottom: 16px; }
+  .qr-close { position: absolute; right: 12px; top: 10px; border: 0; background: none; font-size: 22px; color: #999; cursor: pointer; line-height: 1; }
+  .qr-close:hover { color: #1e3c72; background: none; }
+  .qr-img-box { width: 240px; height: 240px; margin: 0 auto; border: 1px solid #e4e6eb; border-radius: 10px; padding: 8px; background: #fff; display: flex; align-items: center; justify-content: center; }
+  .qr-img-box img { width: 100%; height: 100%; display: block; }
+  .qr-url { margin-top: 14px; font-size: 13px; color: #1e3c72; font-weight: 600; word-break: break-all; }
+  .qr-select { width: 100%; margin-top: 10px; padding: 6px 8px; border: 1px solid #c9d4e3; border-radius: 6px; font-size: 12px; color: #333; display: none; }
+  .qr-actions { margin-top: 14px; display: flex; gap: 8px; justify-content: center; }
+  .qr-actions button { padding: 7px 16px; border: 1px solid #c9d4e3; background: #f7f9fc; color: #1e3c72; border-radius: 6px; font-size: 13px; cursor: pointer; }
+  .qr-actions button:hover { background: #eaf1fb; }
+  .qr-actions button.primary { background: #1e3c72; border-color: #1e3c72; color: #fff; }
+  .qr-actions button.primary:hover { background: #2a5298; }
+  .qr-tip { margin-top: 14px; padding-top: 12px; border-top: 1px solid #eef1f5; font-size: 12px; color: #888; line-height: 1.6; text-align: left; }
 </style>
 </head>
 <body>
@@ -62,8 +82,26 @@
     <div class="sep"></div>
     <div class="side right"><a class="room-link" href="/elib/"><span class="icon">📚</span>阅览室</a></div>
   </div>
-  <button id="headerLogout" class="header-logout hidden" onclick="doLogout()">退出</button>
+  <div class="header-actions">
+    <button type="button" class="header-logout" onclick="openLanQr()">📱 手机扫码</button>
+    <button id="headerLogout" class="header-logout hidden" onclick="doLogout()">退出</button>
+  </div>
 </header>
+<div class="qr-mask" id="qrMask">
+  <div class="qr-card">
+    <button class="qr-close" type="button" onclick="closeLanQr()" aria-label="关闭">×</button>
+    <h3>📱 手机扫码打开</h3>
+    <div class="qr-sub">手机与电脑连接同一局域网</div>
+    <div class="qr-img-box"><img id="qrImg" alt="局域网访问二维码"></div>
+    <div class="qr-url" id="qrUrl"></div>
+    <select class="qr-select" id="qrSelect" onchange="switchLanUrl(this.value)"></select>
+    <div class="qr-actions">
+      <button type="button" onclick="copyLanUrl()">复制地址</button>
+      <button type="button" class="primary" onclick="closeLanQr()">知道了</button>
+    </div>
+    <div class="qr-tip">首次用手机浏览器打开时，若提示证书不受信任，请点「高级 → 继续访问」（本机默认使用自签名证书）。</div>
+  </div>
+</div>
 <div class="container">
   <div id="loginCard" class="card">
     <h2>登录</h2>
@@ -616,6 +654,46 @@ async function bootstrap() {
   }
 }
 bootstrap();
+var lanUrls = [], lanCurrent = '';
+function showLanQr(url) {
+  lanCurrent = url;
+  document.getElementById('qrUrl').textContent = url;
+  document.getElementById('qrImg').src = '/api/lan-qr?url=' + encodeURIComponent(url);
+}
+function switchLanUrl(url) { showLanQr(url); }
+function openLanQr() {
+  document.getElementById('qrMask').classList.add('show');
+  document.getElementById('qrImg').src = '';
+  document.getElementById('qrUrl').textContent = '正在获取局域网地址…';
+  fetch('/api/lan-info').then(function (r) { return r.json(); }).then(function (d) {
+    lanUrls = (d && d.urls) || [];
+    var sel = document.getElementById('qrSelect');
+    if (lanUrls.length > 1) {
+      sel.innerHTML = '';
+      lanUrls.forEach(function (u) {
+        var o = document.createElement('option'); o.value = u; o.textContent = u; sel.appendChild(o);
+      });
+      sel.style.display = 'block';
+    } else { sel.style.display = 'none'; }
+    if (lanUrls.length) showLanQr(lanUrls[0]);
+    else document.getElementById('qrUrl').textContent = '未检测到局域网地址，请检查网络连接';
+  }).catch(function () {
+    document.getElementById('qrUrl').textContent = '获取局域网地址失败';
+  });
+}
+function closeLanQr() { document.getElementById('qrMask').classList.remove('show'); }
+function copyLanUrl() {
+  if (!lanCurrent) return;
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(lanCurrent).then(function () { alert('已复制：' + lanCurrent); });
+  } else {
+    var t = document.createElement('textarea'); t.value = lanCurrent; document.body.appendChild(t);
+    t.select(); try { document.execCommand('copy'); alert('已复制：' + lanCurrent); } catch (e) {}
+    document.body.removeChild(t);
+  }
+}
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeLanQr(); });
+document.getElementById('qrMask').addEventListener('click', function (e) { if (e.target === this) closeLanQr(); });
 </script>
 </body>
 </html>

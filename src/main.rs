@@ -3,6 +3,7 @@ mod category_admin;
 mod db;
 mod elib;
 mod handlers;
+mod lan;
 mod media;
 mod models;
 mod protocols;
@@ -207,6 +208,9 @@ async fn serve_app(shutdown: impl Future<Output = ()> + Send + 'static) -> anyho
 
     let api = Router::new()
         .route("/health", get(handlers::health_check))
+        // 局域网手机扫码
+        .route("/lan-info", get(lan::lan_info))
+        .route("/lan-qr", get(lan::lan_qr))
         // 认证
         .route("/auth/login", post(handlers::login))
         .route("/auth/logout", post(handlers::logout))
