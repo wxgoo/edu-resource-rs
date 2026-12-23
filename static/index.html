@@ -72,7 +72,8 @@
   .qr-actions button:hover { background: #eaf1fb; }
   .qr-actions button.primary { background: #1e3c72; border-color: #1e3c72; color: #fff; }
   .qr-actions button.primary:hover { background: #2a5298; }
-  .qr-tip { margin-top: 14px; padding-top: 12px; border-top: 1px solid #eef1f5; font-size: 12px; color: #888; line-height: 1.6; text-align: left; }
+  .qr-tip { margin-top: 14px; padding-top: 12px; border-top: 1px solid #eef1f5; font-size: 12px; color: #888; line-height: 1.7; text-align: left; }
+  .qr-tip strong { color: #1e3c72; }
 </style>
 </head>
 <body>
@@ -99,7 +100,7 @@
       <button type="button" onclick="copyLanUrl()">复制地址</button>
       <button type="button" class="primary" onclick="closeLanQr()">知道了</button>
     </div>
-    <div class="qr-tip">首次用手机浏览器打开时，若提示证书不受信任，请点「高级 → 继续访问」（本机默认使用自签名证书）。</div>
+    <div class="qr-tip">⚠️ 微信「扫一扫」可能无法打开自签名 HTTPS 站点，建议用<strong>手机相机扫码</strong>，或点「复制地址」粘贴到手机浏览器。<br>首次打开若提示证书不受信任，点「高级 → 继续访问」即可（本机默认使用自签名证书）。</div>
   </div>
 </div>
 <div class="container">
